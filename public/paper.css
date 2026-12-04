@@ -23,6 +23,11 @@
   --paper-back-ink: #e8f2fa;
   --paper-focus: #2f6f9f;
   --paper-mark: #d8aa3a;          /* data-mark: a paper the game points out */
+  --paper-accent: #2f6f9f;        /* the surface of a primary chip */
+
+  /* Type printed on paper. Numerals are set apart so values read at a glance. */
+  --paper-font: var(--type-font, "Noto Sans SC", system-ui, sans-serif);
+  --paper-font-numeral: Outfit, var(--paper-font);
   --paper-table: #e6edf3;
 
   /*
@@ -128,6 +133,14 @@
 .paper[data-shape="sheet"]     { --paper-w: 148; --paper-h: 210; --paper-radius: 0; --paper-tilt-max: 1.5deg; }
 .paper[data-shape="board"]     { --paper-w: 300; --paper-h: 200; --paper-radius: 1; --paper-tilt-max: 1deg; --paper-squash: .99; }
 /*
+ * Chip: a strip of paper that carries a short instruction ("Pass", "Next
+ * hand"). It sizes to its text, keeps a 44px touch target and moves like
+ * every other paper. color: var(--paper-accent) and a white ink for the
+ * primary action.
+ */
+.paper[data-shape="chip"]      { --paper-h: 22; --paper-tilt-max: 3deg; --paper-squash: .95; width: auto; min-width: 44px; height: max(44px, calc(var(--paper-h) * var(--paper-unit))); border-radius: 999px; }
+.paper[data-shape="chip"] .paper__front { position: relative; display: flex; align-items: center; justify-content: center; height: 100%; padding: 0 18px; white-space: nowrap; font: 600 15px/1 var(--paper-font); }
+/*
  * Hexes and custom outlines are masked, which would clip box-shadow, so their
  * shadow layers use a pre-blurred mask of the same outline: rasterised once,
  * then only faded and moved.
@@ -176,6 +189,37 @@
 .paper .paper__back { visibility: hidden; }
 .paper[data-side="back"] .paper__back { visibility: visible; }
 .paper[data-side="back"] .paper__front { visibility: hidden; }
+
+/* ---- Printed text ---- */
+/* A centred title with an optional caption; sizes follow --paper-unit. */
+.paper__label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: calc(1.5 * var(--paper-unit));
+  padding: calc(2 * var(--paper-unit));
+  text-align: center;
+  white-space: nowrap;
+  line-height: 1.1;
+  font-family: var(--paper-font);
+}
+.paper__label b { font: 700 calc(13 * var(--paper-unit))/1.1 var(--paper-font-numeral); }
+.paper__label small { font-size: calc(9 * var(--paper-unit)); font-weight: 500; opacity: .78; }
+.paper[data-shape="token"] .paper__label b { font-size: calc(11 * var(--paper-unit)); }
+/* A small round mark printed on a face (a count, a rank, a role). */
+.paper__badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: calc(14 * var(--paper-unit));
+  height: calc(14 * var(--paper-unit));
+  padding: 0 calc(3 * var(--paper-unit));
+  border-radius: 999px;
+  background: #fff;
+  color: var(--paper-ink);
+  font: 700 calc(9 * var(--paper-unit))/1 var(--paper-font);
+}
 
 /*
  * Paper is matte: a lifted sheet only catches a little more light overall and

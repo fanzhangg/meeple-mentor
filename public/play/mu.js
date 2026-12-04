@@ -1,7 +1,7 @@
 // Mü table: you (south) against three simple bots. Everything on the table is
 // a paper from /paper.js; this file only decides what each paper shows and
 // where it sits, and lets the papers travel between places.
-import {createPaper, flipPaper, initPaper, landPaper, travelPaper} from '../paper.js';
+import {createPaper, flipPaper, initPaper, landPaper, paperLabel, travelPaper} from '../paper.js';
 import * as mu from './mu-engine.js';
 import {botBid, botPartner, botPlay, botTrump} from './mu-bots.js';
 
@@ -38,7 +38,7 @@ let handNo = 0;
 let dealer = Math.floor(Math.random() * 4);
 let selected = new Set();
 let shownTrick = null;       // a finished trick held on the table before it is collected
-let news = [];               // what happened since your last move, shown above the prompt
+let history = [];            // what happened this hand, for the coach's log
 let stepping = false;
 let fresh = false;           // a new deal: cards in your hand fly in from the centre
 let generation = 0;          // bumps on restart so a running bot loop stops
@@ -54,20 +54,11 @@ function cardFace(card) {
   for (let i = 0; i < card.points; i += 1) dots.append(el('i'));
   side.append(el('span', 'n', numeral(card.n)), el('span', 'g', look.glyph), dots);
   const tier = state.phase === 'play' || state.phase === 'scored' ? mu.trumpTier(state, card) : 0;
-  if (tier) side.append(el('span', 'tag', TIER_TAG[tier]));
+  if (tier) side.append(el('span', 'paper__badge', TIER_TAG[tier]));
   face.append(el('span', 'glyph', look.glyph), side, el('span', 'n br', numeral(card.n)));
   return face;
 }
-const backFace = () => {
-  const mark = el('span', 'back-mark');
-  mark.append(el('span', '', 'Mü'));
-  return mark;
-};
-const faceText = (title, detail) => {
-  const node = el('span', 'face-text', title);
-  if (detail) node.append(el('small', '', detail));
-  return node;
-};
+const backFace = () => el('span', 'back-mark', 'Mü');
 const still = (paper, label) => {
   paper.setAttribute('role', 'img');
   paper.setAttribute('aria-label', label);
@@ -75,11 +66,10 @@ const still = (paper, label) => {
 };
 
 /** A card paper that remembers which card it is, so it can travel when re-rendered. */
-function cardPaper(card, {shape = 'card', owner, hidden = false, interactive = false, label, elevation = 1}) {
+function cardPaper(card, {shape = 'card', owner, interactive = false, label, elevation = 1}) {
   const paper = createPaper({
     shape, elevation, interactive, back: backFace(), front: cardFace(card),
-    color: COLOR_LOOK[card.color].surface, side: hidden ? 'back' : 'front',
-    label: label ?? cardName(card)
+    color: COLOR_LOOK[card.color].surface, label: label ?? cardName(card)
   });
   if (!interactive) still(paper, label ?? cardName(card));
   paper.dataset.card = card.id;
@@ -87,85 +77,109 @@ function cardPaper(card, {shape = 'card', owner, hidden = false, interactive = f
   return paper;
 }
 
-function roleTokens(seat) {
-  const tokens = [];
-  const token = (text, color, ink, label) => tokens.push(still(createPaper({shape: 'token', color, ink, back: false, front: faceText(text)}), label));
-  if (state.crown === seat) token('冠', '#d8aa3a', '#20374b', `皇冠，展示 ${mu.bid(state, seat)} 张`);
-  if (state.shield === seat) token('盾', '#20374b', '#ffffff', `盾牌，展示 ${mu.bid(state, seat)} 张`);
-  if (state.partner === seat) token('伴', '#f1dc9c', '#20374b', '皇冠的搭档');
-  return tokens;
+/** A text action printed on a chip of paper. */
+function chip(text, onClick, {primary = false, disabled = false} = {}) {
+  const paper = createPaper({shape: 'chip', interactive: true, back: false, front: text, elevation: primary ? 2 : 1,
+    color: primary ? 'var(--paper-accent)' : '#ffffff', ink: primary ? '#ffffff' : 'var(--paper-ink)'});
+  paper.disabled = disabled;
+  paper.addEventListener('click', onClick);
+  return paper;
 }
 
-/* ---------------- Rendering ---------------- */
+const ROLE_LOOK = {
+  crown: {text: '冠', color: '#d8aa3a', ink: '#20374b', name: '皇冠'},
+  shield: {text: '盾', color: '#20374b', ink: '#ffffff', name: '盾牌'},
+  partner: {text: '伴', color: '#f1dc9c', ink: '#20374b', name: '搭档'}
+};
+const roleToken = (role, size = 1) => {
+  const look = ROLE_LOOK[role];
+  const token = still(createPaper({shape: 'token', color: look.color, ink: look.ink, back: false, front: paperLabel(look.text)}), look.name);
+  if (size !== 1) token.style.setProperty('--paper-unit', `calc(var(--paper-unit-base, 1.1px) * ${size})`);
+  return token;
+};
+const rolesOf = seat => [state.crown === seat && 'crown', state.shield === seat && 'shield', state.partner === seat && 'partner'].filter(Boolean);
+
+/** Name row shared by every seat: turn dot, name, role tokens, team. */
+function seatName(seat, box) {
+  box.replaceChildren(el('span', 'now'), el('b', '', SEATS[seat]), ...rolesOf(seat).map(role => roleToken(role)));
+  const notes = [];
+  if (state.partner !== null) notes.push(mu.teamOf(state, seat) === 'crown' ? '皇冠队' : '盾牌队');
+  if (state.dealer === seat) notes.push('发牌');
+  if (notes.length) box.append(el('span', 'team', notes.join(' · ')));
+}
+
+/* ---------------- Table ---------------- */
 
 const actor = () => (state.phase === 'partner' ? state.crown : state.turn);
 const yourMove = () => !stepping && ['auction', 'trump-shield', 'trump-crown', 'partner', 'play'].includes(state.phase) && actor() === YOU && !shownTrick;
+const turnOf = seat => !shownTrick && state.phase !== 'scored' && state.phase !== 'redeal' && actor() === seat;
 
 function renderSeat(seat) {
   const box = $(`#seat-${seat}`);
-  const name = el('div', 'seat-name', SEATS[seat]);
-  if (state.dealer === seat) name.append(el('small', '', '发牌'));
-  name.append(...roleTokens(seat));
-  if (state.partner !== null) name.append(el('small', '', mu.teamOf(state, seat) === 'crown' ? '皇冠队' : '盾牌队'));
+  const name = el('div', 'seat-name');
+  seatName(seat, name);
 
-  const row = el('div', 'seat-row mini');
-  const stack = el('div', 'pile');
-  const handPaper = still(createPaper({shape: 'card-mini', elevation: 2, side: 'back', back: backFace(), front: ''}), `${state.hands[seat].length} 张手牌`);
+  // Counts are printed on the piles themselves.
+  const piles = el('div', 'piles mini');
+  const count = state.hands[seat].length;
+  const handPaper = still(createPaper({shape: 'card-mini', elevation: 2, side: 'back', back: paperLabel(count, '手牌'), front: ''}), `${count} 张手牌`);
   handPaper.dataset.stack = seat;
-  if (!state.hands[seat].length) handPaper.style.opacity = '0';
-  stack.append(handPaper, el('span', '', `手牌 ${state.hands[seat].length}`));
+  if (!count) handPaper.style.opacity = '0';
   const tricks = state.won[seat].length / 4;
-  const wonPile = el('div', 'pile');
-  const wonPaper = still(createPaper({shape: 'card-mini', elevation: 1, side: 'back', back: '', front: '', backColor: '#9fb3c3'}), `赢了 ${tricks} 墩`);
+  const wonPaper = still(createPaper({shape: 'card-mini', elevation: 1, side: 'back', back: paperLabel(tricks, '墩'), front: '', backColor: '#c5d3de'}), `赢了 ${tricks} 墩`);
+  wonPaper.style.setProperty('--paper-back-ink', '#20374b');
   wonPaper.dataset.won = seat;
-  wonPile.append(wonPaper, el('span', '', `赢 ${tricks} 墩`));
-  row.append(stack, wonPile);
+  piles.append(handPaper, wonPaper);
 
   const display = el('div', 'fan mini');
-  display.dataset.empty = state.phase === 'auction' ? '尚未展示' : '';
+  display.setAttribute('aria-label', `${SEATS[seat]}的展示区`);
   for (const card of state.display[seat]) display.append(cardPaper(card, {shape: 'card-mini', owner: seat, label: `${SEATS[seat]}展示的${cardName(card)}`}));
 
-  box.replaceChildren(name, row, display);
-  if (actor() === seat && state.phase !== 'scored') box.dataset.turn = ''; else delete box.dataset.turn;
+  box.replaceChildren(name, piles, display);
+  box.toggleAttribute('data-turn', turnOf(seat));
 }
 
-function renderIndicators() {
-  const box = $('#indicators');
+function trumpLook(trump) {
+  if (!trump || trump.type === 'none') return {color: '#ffffff', ink: 'var(--paper-ink)', title: '✕', caption: '无将'};
+  if (trump.type === 'number') return {color: '#ffffff', ink: 'var(--paper-ink)', title: numeral(trump.value), caption: '数字'};
+  const look = COLOR_LOOK[trump.value];
+  return {color: look.surface, ink: look.ink ?? '#ffffff', title: look.glyph, caption: `${look.name}色`};
+}
+const tile = (look, {width = 44, interactive = false, label, elevation = 1} = {}) =>
+  createPaper({shape: 'tile', width, elevation, interactive, back: false, color: look.color, ink: look.ink, front: paperLabel(look.title, look.caption), label});
+
+/** The hand's settings: who holds Crown and Shield, and the trumps. */
+function renderSetup() {
   const items = [];
-  const indicator = (paper, caption) => {
-    const wrap = el('div', 'indicator');
-    wrap.append(paper, el('span', '', caption));
+  const figure = (paper, ...caption) => {
+    const wrap = el('figure');
+    const text = el('figcaption');
+    text.append(...caption);
+    wrap.append(paper, text);
     items.push(wrap);
   };
-  if (state.crown !== null) {
-    const count = mu.bid(state, state.crown);
-    indicator(still(createPaper({shape: 'tile', width: 64, elevation: 1, back: false, color: '#fbf3dc', front: faceText(`${SEATS[state.crown]} ${count} 张`, `目标 ${mu.teamGoal(count)} 分`)}), `皇冠：${SEATS[state.crown]}，目标 ${mu.teamGoal(count)}`), `皇冠 · 奖励 ${count}×10`);
-  }
-  if (state.shield !== null) {
-    const count = mu.bid(state, state.shield);
-    indicator(still(createPaper({shape: 'tile', width: 64, elevation: 1, back: false, color: '#2c4357', ink: '#fff', front: faceText(`${SEATS[state.shield]} ${count} 张`)}), `盾牌：${SEATS[state.shield]}`), `盾牌 · 奖励 ${count}×5`);
+  for (const role of ['crown', 'shield']) {
+    const seat = state[role];
+    if (seat === null) continue;
+    const count = mu.bid(state, seat);
+    const caption = role === 'crown' ? `目标 ${mu.teamGoal(count)}` : `奖励 ${count}×5`;
+    const paper = still(tile({color: '#ffffff', ink: 'var(--paper-ink)', title: `${count} 张`, caption}, {width: 52}), `${ROLE_LOOK[role].name}：${SEATS[seat]}，展示 ${count} 张，${caption}`);
+    figure(paper, roleToken(role, .8), `${ROLE_LOOK[role].name} · ${SEATS[seat]}`);
   }
   const {major, minor} = state.trumps;
-  const trumpTile = (trump, caption) => {
-    if (!trump) return;
-    const colored = trump.type === 'color';
-    const look = colored ? COLOR_LOOK[trump.value] : null;
-    const front = trump.type === 'number' ? faceText(String(trump.value), '数字') : faceText(colored ? look.glyph : '✕', colored ? `${look.name}色` : '无将');
-    indicator(still(createPaper({shape: 'tile', width: 44, elevation: 1, back: false, color: look?.surface ?? '#ffffff', ink: look?.ink ?? (colored ? '#fff' : '#20374b'), front}), `${caption}：${trumpName(trump)}`), `${caption} +${mu.trumpBonus(trump)}`);
-  };
   if (major && minor && major.type !== 'none' && minor.type !== 'none' && major.type !== minor.type) {
     const color = major.type === 'color' ? major.value : minor.value;
     const number = major.type === 'number' ? major.value : minor.value;
-    indicator(still(createPaper({shape: 'tile', width: 44, elevation: 1, back: false, color: COLOR_LOOK[color].surface, ink: COLOR_LOOK[color].ink ?? '#fff', front: faceText(String(number), '超级')}), `超级将牌：${COLOR_LOOK[color].name}${number}`), '超级将牌');
+    const look = COLOR_LOOK[color];
+    figure(still(tile({color: look.surface, ink: look.ink ?? '#ffffff', title: numeral(number), caption: `${look.name}色`}), `超级将牌：${cardName({color, n: number})}`), '超级将牌');
   }
-  trumpTile(major, '主将');
-  trumpTile(minor, '副将');
-  box.replaceChildren(...items);
+  if (major) figure(still(tile(trumpLook(major)), `主将：${trumpName(major)}`), `主将 · +${mu.trumpBonus(major)}`);
+  if (minor && state.shield !== null) figure(still(tile(trumpLook(minor)), `副将：${trumpName(minor)}`), `副将 · +${mu.trumpBonus(minor)}`);
+  $('#setup').replaceChildren(...items);
 }
 
 function renderTrick() {
   const box = $('#trick');
-  box.toggleAttribute('data-idle', !['play', 'scored'].includes(state.phase));
   if (state.phase === 'scored' && !shownTrick) {
     box.replaceChildren(scoreSheet());
     return;
@@ -202,147 +216,150 @@ function scoreSheet() {
 }
 
 function renderYou() {
-  const box = $('#seat-0');
-  const name = $('#you-name');
-  name.replaceChildren(document.createTextNode('你'));
-  if (state.dealer === YOU) name.append(el('small', '', '发牌'));
-  name.append(...roleTokens(YOU));
-  if (state.partner !== null) name.append(el('small', '', mu.teamOf(state, YOU) === 'crown' ? '皇冠队' : '盾牌队'));
-  if (yourMove()) box.dataset.turn = ''; else delete box.dataset.turn;
+  seatName(YOU, $('#you-name'));
+  $('#seat-0').toggleAttribute('data-turn', yourMove());
 
   const playing = state.phase === 'play' && yourMove();
   const legal = playing ? new Set(mu.legalCards(state, YOU).map(card => card.id)) : null;
   const bidding = state.phase === 'auction' && yourMove();
   const byOrder = (a, b) => a.color - b.color || a.n - b.n;
   const sortKey = card => (state.phase === 'play' ? (mu.trumpTier(state, card) ? 10 + mu.trumpTier(state, card) : card.color) : card.color);
+  const playable = (paper, card) => {
+    if (!legal.has(card.id)) paper.setAttribute('aria-disabled', 'true');
+    paper.addEventListener('click', () => legal.has(card.id) && humanPlay(card));
+  };
 
-  const display = $('#your-display');
-  display.replaceChildren(...[...state.display[YOU]].sort(byOrder).map(card => {
+  $('#your-display').replaceChildren(...[...state.display[YOU]].sort(byOrder).map(card => {
     const paper = cardPaper(card, {shape: 'card-mini', owner: YOU, interactive: playing, label: playing ? `出 ${cardName(card)}（展示区）` : `你展示的${cardName(card)}`});
-    if (playing) {
-      if (!legal.has(card.id)) paper.setAttribute('aria-disabled', 'true');
-      paper.addEventListener('click', () => legal.has(card.id) && humanPlay(card));
-    }
+    if (playing) playable(paper, card);
     return paper;
   }));
 
-  const hand = $('#your-hand');
   const cards = [...state.hands[YOU]].sort((a, b) => sortKey(a) - sortKey(b) || a.n - b.n);
-  hand.replaceChildren(...cards.map(card => {
+  $('#your-hand').replaceChildren(...cards.map(card => {
     const paper = cardPaper(card, {owner: YOU, interactive: true, elevation: 2, label: bidding ? `选择 ${cardName(card)} 展示` : playing ? `出 ${cardName(card)}` : cardName(card)});
     if (bidding) {
       paper.setAttribute('aria-pressed', String(selected.has(card.id)));
       paper.addEventListener('click', () => {
         if (selected.has(card.id)) selected.delete(card.id); else selected.add(card.id);
         paper.setAttribute('aria-pressed', String(selected.has(card.id)));
-        renderPrompt();
+        renderCoach();
       });
-    } else if (playing) {
-      if (!legal.has(card.id)) paper.setAttribute('aria-disabled', 'true');
-      paper.addEventListener('click', () => legal.has(card.id) && humanPlay(card));
-    }
+    } else if (playing) playable(paper, card);
     return paper;
   }));
 }
 
 function renderTotals() {
-  const box = $('#totals');
-  box.replaceChildren(el('span', '', `第 ${handNo} 手`), ...SEATS.map((name, seat) => {
-    const item = el('span', '', `${name} `);
+  $('#totals').replaceChildren(el('span', '', `第 ${handNo} 手`), ...SEATS.map((name, seat) => {
+    const item = el('span', '', name);
     item.append(el('b', '', String(totals[seat])));
     return item;
   }));
 }
 
-/* ---------------- Prompt and choices ---------------- */
+/* ---------------- Coach ---------------- */
 
-function auctionHint() {
+const STEPS = ['叫牌', '选将', '组队', '出牌', '计分'];
+const stepOf = phase => ({auction: 0, redeal: 0, 'trump-shield': 1, 'trump-crown': 1, partner: 2, play: 3, scored: 4})[phase];
+
+function auctionWhy() {
   const own = mu.bid(state, YOU);
   const crownCount = mu.bid(state, state.crown);
-  const lines = [];
-  if (state.crown === null) lines.push('还没人展示。亮出任意张手牌就能拿到皇冠。');
-  else if (state.crown === YOU) lines.push(`你是皇冠（${own} 张）。可以继续加牌，也可以过。`);
+  let lead;
+  if (state.crown === null) lead = '还没人展示，亮出任意张就能拿到皇冠。';
+  else if (state.crown === YOU) lead = `你是皇冠（${own} 张），可以继续加，也可以过。`;
   else {
-    lines.push(`皇冠是${SEATS[state.crown]}（${crownCount} 张）。你一共展示到 ${crownCount + 1} 张就能抢到皇冠`);
-    if (state.shield !== YOU) lines[0] += state.shield === null ? '，少一点也能拿盾牌。' : `，超过 ${mu.bid(state, state.shield)} 张能抢盾牌。`;
-    else lines[0] += '。';
+    lead = `皇冠是${SEATS[state.crown]}（${crownCount} 张）。你一共亮到 ${crownCount + 1} 张就能抢皇冠`;
+    lead += state.shield === YOU ? '。' : state.shield === null ? '，少一些也能拿盾牌。' : `，超过 ${mu.bid(state, state.shield)} 张能抢盾牌。`;
   }
-  lines.push(`亮出的牌决定你能选哪些将：只能选展示区里有的颜色或数字。已选 ${selected.size} 张。`);
-  return lines.join(' ');
+  return `${lead}亮出的牌也决定你能选哪些将。已选 ${selected.size} 张。`;
 }
 
-function playHint() {
-  if (!state.trick.length) return `轮到你领出第 ${16 - state.hands[YOU].length - state.display[YOU].length} 墩。手牌和展示区的牌都能出。`;
+function playWhy() {
+  if (!state.trick.length) return ['领出一张牌', '这一墩由你先出。手牌和展示区的牌都能出。'];
   const led = mu.suitOf(state, state.trick[0].card);
   const canFollow = mu.holding(state, YOU).some(card => mu.suitOf(state, card) === led);
-  if (!canFollow) return `领出的是${suitName(led)}，你没有，可以出任意一张。`;
+  if (!canFollow) return ['出任意一张', `领出的是${suitName(led)}，你没有，所以可以出任意一张。`];
   return led === 'trump'
-    ? '领出的是将牌，你必须跟任意一张将牌（超级、主将或副将都行）。'
-    : `领出的是${suitName(led)}，你必须跟${suitName(led)}。将牌已经不算原来的颜色。`;
+    ? ['跟出一张将牌', '领出的是将牌，你必须跟将牌（超级、主将、副将都算）。']
+    : [`跟出${suitName(led)}`, `领出的是${suitName(led)}，你有就必须跟。将牌已经不算原来的颜色。`];
 }
 
-function renderPrompt() {
-  const status = $('#status');
-  const actions = $('#actions');
-  const lines = [...news];
-  const buttons = [];
-  const button = (text, primary, onClick, disabled = false) => {
-    const b = el('button', `ui-button ${primary ? 'ui-button--primary' : 'ui-button--secondary'}`, text);
-    b.type = 'button';
-    b.disabled = disabled;
-    b.addEventListener('click', onClick);
-    buttons.push(b);
-  };
+/** What the coach says: whose move, what to do, why. */
+function coachText() {
   const mine = yourMove();
-
   if (state.phase === 'scored') {
-    lines.push('这一手结束了。');
-    button('下一手', true, () => startHand(mu.next(state.dealer)));
-  } else if (!mine) {
-    if (!shownTrick) lines.push(`等待${SEATS[actor()]}…`);
-  } else if (state.phase === 'auction') {
-    lines.push(auctionHint());
-    button(selected.size ? `展示所选 ${selected.size} 张` : '展示所选', true, humanReveal, !selected.size);
-    button('过', false, humanPass);
-  } else if (state.phase === 'trump-shield' || state.phase === 'trump-crown') {
-    const minor = state.phase === 'trump-shield';
-    lines.push(minor
-      ? '你是盾牌，先选副将：从你的展示区里挑一个颜色或数字，或者选无将。'
-      : `你是皇冠，选主将（比副将大）。副将是${trumpName(state.trumps.minor)}。颜色和数字交叉的牌是超级将牌。`);
-    buttons.push(trumpChoices());
-  } else if (state.phase === 'partner') {
-    lines.push('你是皇冠，挑一位搭档（不能挑盾牌）。看看各家展示区里有多少将牌。');
-    buttons.push(partnerChoices());
-  } else if (state.phase === 'play') {
-    lines.push(playHint());
+    return {who: '本手结束', prompt: state.score.winner === 'crown' ? '皇冠队获胜' : '盾牌队获胜', why: `皇冠队拿到 ${state.score.crownPoints} 分，目标 ${state.score.goal} 分。计分表在牌桌中央。`};
   }
-  // What just happened in grey, what to do now in bold.
-  const prompt = lines.length - news.length;
-  status.replaceChildren(...lines.map((line, i) => el(i >= news.length && prompt ? 'strong' : 'span', '', line)));
-  actions.replaceChildren(...buttons);
+  if (state.phase === 'redeal') return {who: '重新发牌', prompt: '', why: '没有人展示任何牌，重新洗牌发牌。'};
+  if (shownTrick) {
+    const win = shownTrick[mu.trickWinner(state, shownTrick)];
+    const points = shownTrick.reduce((sum, play) => sum + play.card.points, 0);
+    return {who: '这一墩结束', prompt: `${SEATS[win.seat]}赢下这一墩`, why: `${cardName(win.card)}最大，带走 ${points} 分。赢家领出下一墩。`};
+  }
+  if (!mine) {
+    const why = {
+      auction: '叫牌：展示最多的人拿皇冠，第二多的拿盾牌。所有人连续都过，叫牌结束。',
+      'trump-shield': '盾牌先从自己的展示区里选副将。',
+      'trump-crown': '皇冠再选主将，主将比副将大。',
+      partner: '皇冠在挑搭档，不能挑盾牌。',
+      play: state.trick.length ? `领出的是${suitName(mu.suitOf(state, state.trick[0].card))}，其他人有就必须跟。` : '赢家领出下一墩。'
+    }[state.phase];
+    return {who: `等待${SEATS[actor()]}…`, prompt: '', why};
+  }
+  if (state.phase === 'auction') return {who: '轮到你', prompt: '选几张手牌亮出来，或者过', why: auctionWhy()};
+  if (state.phase === 'trump-shield') return {who: '轮到你', prompt: '选副将', why: '你是盾牌，先选。只能从你的展示区里挑颜色或数字，也可以选无将。赢了这手，选中的将牌给你们队加分。'};
+  if (state.phase === 'trump-crown') return {who: '轮到你', prompt: '选主将', why: `副将是${trumpName(state.trumps.minor)}。主将比副将大，颜色和数字交叉的牌是超级将牌。`};
+  if (state.phase === 'partner') return {who: '轮到你', prompt: '挑一位搭档', why: '不能挑盾牌。看看各家展示区：将牌多的玩家更能帮你拿分。'};
+  const [prompt, why] = playWhy();
+  return {who: '轮到你', prompt, why};
 }
 
-function trumpChoices() {
-  const box = el('div', 'choices');
-  for (const option of mu.trumpOptions(state, YOU)) {
-    const look = option.type === 'color' ? COLOR_LOOK[option.value] : null;
-    const front = option.type === 'color' ? faceText(look.glyph, `${look.name}色`) : option.type === 'number' ? faceText(String(option.value), '数字') : faceText('✕', '无将');
-    const tile = createPaper({shape: 'tile', width: 44, elevation: 2, interactive: true, back: false, color: look?.surface ?? '#ffffff', ink: look?.ink ?? (look ? '#fff' : '#20374b'), front, label: `选${trumpName(option)}（奖励 ${mu.trumpBonus(option)}）`});
-    tile.addEventListener('click', () => humanAct(() => mu.chooseTrump(state, YOU, option), `你选了${trumpName(option)}作${state.phase === 'trump-shield' ? '副将' : '主将'}。`));
-    box.append(tile);
+function coachActions() {
+  if (state.phase === 'scored') return [chip('下一手', () => startHand(mu.next(state.dealer)), {primary: true})];
+  if (!yourMove()) return [];
+  if (state.phase === 'auction') {
+    return [
+      chip(selected.size ? `展示 ${selected.size} 张` : '展示所选', humanReveal, {primary: true, disabled: !selected.size}),
+      chip('过', humanPass)
+    ];
   }
-  return box;
+  if (state.phase === 'trump-shield' || state.phase === 'trump-crown') {
+    return mu.trumpOptions(state, YOU).map(option => {
+      const look = trumpLook(option);
+      const paper = tile({...look, caption: `${look.caption} +${mu.trumpBonus(option)}`}, {interactive: true, elevation: 2, width: 46, label: `选${trumpName(option)}，奖励 ${mu.trumpBonus(option)}`});
+      paper.addEventListener('click', () => humanAct(() => mu.chooseTrump(state, YOU, option)));
+      return paper;
+    });
+  }
+  if (state.phase === 'partner') {
+    return mu.partnerOptions(state).map(seat => {
+      const trumps = state.display[seat].filter(card => mu.trumpTier(state, card)).length;
+      const paper = tile({color: '#ffffff', ink: 'var(--paper-ink)', title: SEATS[seat], caption: `展示中将牌 ${trumps}`}, {interactive: true, elevation: 2, width: 64, label: `选${SEATS[seat]}当搭档`});
+      paper.addEventListener('click', () => humanAct(() => mu.choosePartner(state, YOU, seat)));
+      return paper;
+    });
+  }
+  return [];
 }
 
-function partnerChoices() {
-  const box = el('div', 'choices');
-  for (const seat of mu.partnerOptions(state)) {
-    const trumps = state.display[seat].filter(card => mu.trumpTier(state, card)).length;
-    const tile = createPaper({shape: 'tile', width: 60, elevation: 2, interactive: true, back: false, front: faceText(SEATS[seat], `展示中将牌 ${trumps}`), label: `选${SEATS[seat]}当搭档`});
-    tile.addEventListener('click', () => humanAct(() => mu.choosePartner(state, YOU, seat), `你选了${SEATS[seat]}当搭档。`));
-    box.append(tile);
-  }
-  return box;
+function renderCoach() {
+  const current = stepOf(state.phase);
+  $('#steps').replaceChildren(...STEPS.map((name, i) => {
+    const item = el('li', '', name);
+    if (i < current) item.dataset.done = '';
+    if (i === current) item.setAttribute('aria-current', 'step');
+    return item;
+  }));
+  const {who, prompt, why} = coachText();
+  const whoLine = $('#now-who');
+  whoLine.textContent = who;
+  whoLine.toggleAttribute('data-yours', who === '轮到你');
+  $('#prompt').textContent = prompt;
+  $('#why').textContent = why ?? '';
+  $('#actions').replaceChildren(...coachActions());
+  $('#log').replaceChildren(...history.slice(-6).reverse().map(line => el('li', '', line)));
 }
 
 /**
@@ -355,10 +372,10 @@ function render() {
   for (const paper of document.querySelectorAll('[data-card]')) before.set(paper.dataset.card, paper.getBoundingClientRect());
   renderTotals();
   for (const seat of [1, 2, 3]) renderSeat(seat);
-  renderIndicators();
+  renderSetup();
   renderTrick();
   renderYou();
-  renderPrompt();
+  renderCoach();
 
   const centre = $('#trick').getBoundingClientRect();
   let dealt = 0;
@@ -407,8 +424,7 @@ function describe(entry) {
 async function apply(move) {
   const logged = state.log.length;
   move();
-  news.push(...state.log.slice(logged).map(describe).filter(Boolean));
-  news = news.slice(-3);
+  history.push(...state.log.slice(logged).map(describe).filter(Boolean));
   if (state.phase === 'play' || state.phase === 'scored') {
     const done = state.lastTrick && state.log.at(-1)?.type === 'trick' && state.log.length > logged;
     if (done) {
@@ -435,7 +451,6 @@ async function advance() {
       if (run !== generation) return;
       if (state.phase === 'scored') break;
       if (state.phase === 'redeal') {
-        news = ['没有人展示任何牌，重新洗牌发牌。'];
         render();
         await wait(1400);
         startHand(state.dealer, false);
@@ -459,7 +474,6 @@ async function advance() {
 
 async function humanAct(move) {
   if (!yourMove()) return;
-  news = [];
   stepping = true;
   try { await apply(move); } finally { stepping = false; }
   render();
@@ -479,7 +493,7 @@ function startHand(nextDealer, count = true) {
   state = mu.newHand({dealer});
   selected = new Set();
   shownTrick = null;
-  news = [`${SEATS[dealer]}发牌，每人 15 张。从${SEATS[dealer]}开始叫牌。`];
+  history = [`${SEATS[dealer]}发牌，每人 15 张，从${SEATS[dealer]}开始叫牌。`];
   fresh = true;
   render();
   // Let the deal land before anyone bids, so no re-render interrupts it.
@@ -487,11 +501,11 @@ function startHand(nextDealer, count = true) {
   wait(1300).then(() => run === generation && advance());
 }
 
-$('#restart').addEventListener('click', () => {
+$('#restart-slot').append(chip('重新开局', () => {
   generation += 1;
   stepping = false;
   totals = [0, 0, 0, 0];
   handNo = 0;
   startHand(Math.floor(Math.random() * 4));
-});
+}));
 startHand(dealer);

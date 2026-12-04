@@ -4,7 +4,7 @@
 // (picking up, landing, flipping). Every animation touches only transform,
 // scale, translate and opacity.
 
-export const SHAPES = Object.freeze(['card', 'card-mini', 'tile', 'hex', 'hex-flat', 'token', 'sheet', 'board', 'custom']);
+export const SHAPES = Object.freeze(['card', 'card-mini', 'tile', 'hex', 'hex-flat', 'token', 'sheet', 'board', 'chip', 'custom']);
 export const ELEVATIONS = Object.freeze([0, 1, 2, 3]);
 export const SPRINGS = Object.freeze({
   soft: {stiffness: 150, damping: 20},
@@ -95,6 +95,24 @@ export function createPaper(options = {}, doc = globalThis.document) {
   if (options.back !== false) element.append(face('back', options.back));
   if (options.draggable) makeDraggable(element, typeof options.draggable === 'object' ? options.draggable : {});
   return element;
+}
+
+/**
+ * The text printed on a tile, token or chip: a title and an optional
+ * caption, set in the paper's own type. Both are inserted as text.
+ */
+export function paperLabel(title, caption, doc = globalThis.document) {
+  const node = doc.createElement('span');
+  node.className = 'paper__label';
+  const main = doc.createElement('b');
+  main.textContent = String(title);
+  node.append(main);
+  if (caption !== undefined && caption !== null && caption !== '') {
+    const small = doc.createElement('small');
+    small.textContent = String(caption);
+    node.append(small);
+  }
+  return node;
 }
 
 const isActive = element => !element.disabled && element.getAttribute('aria-disabled') !== 'true' && !element.hasAttribute('data-flipping');
