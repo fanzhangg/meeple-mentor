@@ -264,3 +264,40 @@ export async function flipPaper(element, side) {
   }
   return next;
 }
+
+/**
+ * Move a paper between two places on the table. Call it after the paper has
+ * been put in its new place in the DOM, with the box it occupied before
+ * (a DOMRect, e.g. the card in hand or the seat it came from): it is drawn
+ * back there and springs across to where it now sits, resizing on the way.
+ * to: a DOMRect sends the paper away instead (it ends there and stays until
+ * removed); fade: true fades it out on arrival, for papers leaving the table.
+ * delay (ms) holds the paper at its start, for dealing several in a row.
+ * Only translate, scale and opacity are animated.
+ */
+export async function travelPaper(element, {from, to, fade = false, delay = 0} = {}) {
+  if (reduceMotion() || typeof element.animate !== 'function' || (!from && !to)) return;
+  const here = element.getBoundingClientRect();
+  if (!here.width || !here.height) return;
+  const offset = box => {
+    const dx = box.left + box.width / 2 - (here.left + here.width / 2);
+    const dy = box.top + box.height / 2 - (here.top + here.height / 2);
+    return {translate: `${dx.toFixed(1)}px ${dy.toFixed(1)}px`, scale: `${(box.width / here.width).toFixed(3)} ${(box.height / here.height).toFixed(3)}`};
+  };
+  const rest = {translate: '0px 0px', scale: '1 1'};
+  if (to) {
+    const end = offset(to);
+    const away = element.animate([rest, {...end, opacity: fade ? 0 : 1}], {duration: 380, easing: 'cubic-bezier(.4, 0, .6, 1)', delay, fill: 'both'});
+    await away.finished.catch(() => {});
+    return;
+  }
+  const start = offset(from);
+  if (Math.abs(parseFloat(start.translate)) < 2 && Math.abs(parseFloat(start.translate.split(' ')[1])) < 2 && start.scale === '1.000 1.000') return;
+  const {easing, duration} = springOf(element);
+  element.dataset.travelling = '';
+  try {
+    await element.animate([start, rest], {duration, easing, delay, fill: 'backwards'}).finished;
+  } catch { /* cancelled by a newer move */ } finally {
+    delete element.dataset.travelling;
+  }
+}

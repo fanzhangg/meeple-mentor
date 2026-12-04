@@ -31,6 +31,8 @@
 | 拿起 | `makeDraggable()` | 先卷一下（横向拉长、纵向收窄）再展平，举到最高并放大 4% | 320ms 减速 |
 | 落下 | 拖动结束、`landPaper()` | 从高处落下，接触桌面时压扁再弹回 | 弹簧 |
 | 翻面 | `flipPaper()` | 立起时向一侧弯折，翻过去后弹平 | 150ms 加速 + 弹簧 |
+| 移动 | `travelPaper()` | 从原来的位置弹到新位置，途中改变大小；离场时减速飞走并淡出 | 弹簧 / 380ms |
+| 标记 | `data-mark` | 原地不动，出现金色内描边（如当前最大的牌） | — |
 | 不可用 | `disabled` / `aria-disabled` | 不响应，表面叠一层半透明深色 | — |
 
 倾斜幅度由 `--paper-tilt-max` 控制。版图和纸张这类大面积纸只倾斜 1–1.5°，显得更厚重。系统开启“减少动态效果”时，只切换状态，不倾斜、不压缩、不回弹。
@@ -85,7 +87,26 @@ await flipPaper(card, 'front'); // 弯折着翻面
 createPaper({shape: 'token', color: '#d8aa3a', draggable: {onDrop: (el, offset) => {}}});
 ```
 
+### 移动 `travelPaper()`
+
+纸张从一处换到另一处（手牌出到桌上、亮到展示区、赢下的牌收走）时，先把它放到新位置的 DOM 里，再把旧位置的方框传给 `travelPaper`。它会从旧位置弹到新位置，并在途中缩放到新尺寸。只动 `translate`、`scale` 和 `opacity`。
+
+```js
+const from = card.getBoundingClientRect();   // 换位置前量一下
+trick.append(card);                           // 换位置
+travelPaper(card, {from});                    // 弹过去
+
+travelPaper(card, {to: pile.getBoundingClientRect(), fade: true}); // 飞走并淡出，之后自行移除
+travelPaper(card, {from: deck, delay: i * 35});                    // 发牌时依次飞出
+```
+
+重新渲染整桌时，可以先按 id 记下每张纸的方框，渲染后对同一张纸调用 `travelPaper`，所有变动的纸都会弹到新位置。动画被暂停时（例如页面在后台）`finished` 可能迟迟不结束，游戏流程不要无限等待它。
+
 `front`/`back` 接受 DOM 节点或文字（按文本插入，不解析 HTML）。可操作的纸张是 `<button>`；只做展示的纸加 `role="img"` 与 `aria-label`。示例页用 `data-state` 固定展示各状态，正式页面不要使用。
+
+## 实例
+
+`/play/mu.html` 用这套系统做了一个可以完整打完的 Mü 四人局（你和三个简单的电脑玩家）。页面里的卡牌、指示物、将牌标记、选项和计分表全部是纸张；页面只决定纸上画什么、放在哪里。做这个页面时系统新增了 `travelPaper()` 和 `data-mark`。
 
 ## 待定
 

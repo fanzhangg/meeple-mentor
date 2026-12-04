@@ -22,6 +22,7 @@
   --paper-back: #2f6f9f;
   --paper-back-ink: #e8f2fa;
   --paper-focus: #2f6f9f;
+  --paper-mark: #d8aa3a;          /* data-mark: a paper the game points out */
   --paper-table: #e6edf3;
 
   /*
@@ -237,6 +238,14 @@ button.paper { cursor: pointer; touch-action: manipulation; }
 .paper[data-dragging],
 .paper[data-state="dragging"] { --paper-lift: var(--paper-lift-held); --paper-raise: 1; --paper-scale: 1.04; --paper-tilt-k: .6; z-index: 10; }
 .paper[data-state="dragging"] { --paper-px: -.3; --paper-py: .1; }
+
+/*
+ * Marked: the game points a paper out (the card winning a trick, a hint).
+ * It stays where it is; only an outline appears.
+ */
+.paper[data-mark] .paper__face { box-shadow: inset 0 0 0 3px var(--paper-mark); }
+/* While travelling across the table a paper rides above the others. */
+.paper[data-travelling] { z-index: 5; pointer-events: none; }
 
 .paper:disabled,
 .paper[aria-disabled="true"],
