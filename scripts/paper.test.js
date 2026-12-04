@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {paperAttributes, SHAPES, ELEVATIONS} from '../public/paper.js';
+import {paperAttributes, springEasing, SHAPES, ELEVATIONS, SPRINGS} from '../public/paper.js';
 
 const css = await readFile(new URL('../public/paper.css', import.meta.url), 'utf8');
 
@@ -29,9 +29,26 @@ test('maps options to data attributes and custom properties', () => {
 
 test('rejects unknown shapes, bad elevations and sizes, and custom shapes without a mask', () => {
   assert.throws(() => paperAttributes({shape: 'octagon'}), /Unknown paper shape/);
-  assert.throws(() => paperAttributes({elevation: 6}), /elevation/);
+  assert.throws(() => paperAttributes({elevation: 4}), /elevation/);
   assert.throws(() => paperAttributes({elevation: 1.5}), /elevation/);
   assert.throws(() => paperAttributes({width: -1}), /non-negative/);
   assert.throws(() => paperAttributes({shape: 'custom'}), /mask/);
   assert.equal(paperAttributes({shape: 'custom', mask: 'meeple.svg'}).style['--paper-mask'], 'url("meeple.svg")');
+});
+
+test('CSS spring presets are exactly what springEasing() generates', () => {
+  for (const [name, spring] of Object.entries(SPRINGS)) {
+    const {easing, duration} = springEasing(spring);
+    assert.ok(css.includes(`--paper-spring-${name}: ${easing};`), `${name} easing`);
+    const time = Number(css.match(new RegExp(`--paper-spring-${name}-time: (\\d+)ms`))[1]);
+    assert.ok(Math.abs(time - duration) <= 10, `${name} duration ${time} vs ${duration}`);
+  }
+});
+
+test('springs behave like their names', () => {
+  const {soft, bouncy, snappy} = Object.fromEntries(Object.entries(SPRINGS).map(([k, v]) => [k, springEasing(v)]));
+  assert.ok(bouncy.overshoot > .15, 'bouncy overshoots visibly');
+  assert.ok(soft.overshoot < .03 && snappy.overshoot < .05, 'soft and snappy barely overshoot');
+  assert.ok(snappy.duration < soft.duration && snappy.duration < 400, 'snappy settles fastest');
+  assert.throws(() => springEasing({stiffness: 0, damping: 10}), /positive/);
 });

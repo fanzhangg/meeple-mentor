@@ -1,9 +1,37 @@
 // Paper surfaces for board game simulations. Styling lives in paper.css.
-// This module builds markup and adds the motion CSS can't: ink ripples,
-// flips and dragging. Every animation touches only transform and opacity.
+// Paper is springy: this module tracks the pointer so paper can lean and give
+// under it, and plays the spring motions CSS can't express on its own
+// (picking up, landing, flipping). Every animation touches only transform,
+// scale, translate and opacity.
 
 export const SHAPES = Object.freeze(['card', 'card-mini', 'tile', 'hex', 'hex-flat', 'token', 'sheet', 'board', 'custom']);
-export const ELEVATIONS = Object.freeze([0, 1, 2, 3, 4, 5]);
+export const ELEVATIONS = Object.freeze([0, 1, 2, 3]);
+export const SPRINGS = Object.freeze({
+  soft: {stiffness: 150, damping: 20},
+  bouncy: {stiffness: 320, damping: 15},
+  snappy: {stiffness: 700, damping: 40}
+});
+
+/**
+ * Turn a damped spring (mass 1) into a CSS linear() easing and a duration.
+ * The CSS presets in paper.css were generated with this function.
+ */
+export function springEasing({stiffness, damping, mass = 1}, {points = 40, precision = .002} = {}) {
+  if (!(stiffness > 0) || !(damping > 0) || !(mass > 0)) throw new RangeError('Spring stiffness, damping and mass must be positive.');
+  const w0 = Math.sqrt(stiffness / mass);
+  const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+  const position = t => {
+    if (zeta < 1) {
+      const wd = w0 * Math.sqrt(1 - zeta * zeta);
+      return 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + (zeta * w0 / wd) * Math.sin(wd * t));
+    }
+    return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
+  };
+  let end = 0;
+  for (let t = 0; t < 5; t += .001) if (Math.abs(position(t) - 1) > precision) end = t;
+  const values = Array.from({length: points + 1}, (_, i) => i === points ? 1 : +position(end * i / points).toFixed(4));
+  return {easing: `linear(${values.join(', ')})`, duration: Math.round(end * 1000), overshoot: +(Math.max(...values) - 1).toFixed(3)};
+}
 
 const number = (value, name) => {
   if (value === undefined || value === null || value === '') return undefined;
@@ -13,16 +41,17 @@ const number = (value, name) => {
 };
 const cssUrl = value => `url("${String(value).replace(/"/g, '%22')}")`;
 const reduceMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+const springOf = element => {
+  const style = getComputedStyle(element);
+  return {easing: style.getPropertyValue('--paper-spring').trim() || 'ease-out', duration: parseFloat(style.getPropertyValue('--paper-spring-time')) || 800};
+};
 
-/**
- * Resolve options into data attributes and custom properties. Pure, so it can
- * be tested without a DOM. Sizes are in units of --paper-unit.
- */
+/** Resolve options into data attributes and custom properties. Pure, for tests. */
 export function paperAttributes(options = {}) {
   const shape = options.shape ?? 'card';
   if (!SHAPES.includes(shape)) throw new RangeError(`Unknown paper shape "${shape}". Use one of: ${SHAPES.join(', ')}.`);
   const elevation = Number(options.elevation ?? 1);
-  if (!ELEVATIONS.includes(elevation)) throw new RangeError('Paper elevation must be a whole number from 0 to 5.');
+  if (!ELEVATIONS.includes(elevation)) throw new RangeError('Paper elevation must be a whole number from 0 to 3.');
   if (shape === 'custom' && !options.mask) throw new RangeError('A custom paper needs a mask image URL.');
 
   const dataset = {shape, elevation: String(elevation), side: options.side === 'back' ? 'back' : 'front'};
@@ -68,62 +97,70 @@ export function createPaper(options = {}, doc = globalThis.document) {
   return element;
 }
 
-/** Spread an ink ripple from a point (client coordinates) or from the centre. */
-export function ripple(element, point) {
-  if (reduceMotion()) return;
-  const face = element.querySelector(element.dataset.side === 'back' ? '.paper__back' : '.paper__front');
-  if (!face || typeof face.animate !== 'function') return;
-  const box = face.getBoundingClientRect();
-  const x = point ? point.x - box.left : box.width / 2;
-  const y = point ? point.y - box.top : box.height / 2;
-  const size = 2 * Math.hypot(Math.max(x, box.width - x), Math.max(y, box.height - y));
-  const ink = face.ownerDocument.createElement('span');
-  ink.className = 'paper__ripple';
-  ink.style.setProperty('--ripple-x', `${x}px`);
-  ink.style.setProperty('--ripple-y', `${y}px`);
-  ink.style.setProperty('--ripple-size', `${size}px`);
-  face.append(ink);
-  const time = parseFloat(getComputedStyle(element).getPropertyValue('--paper-ripple-time')) || 450;
-  const spread = ink.animate([{transform: 'scale(.1)', opacity: .16}, {transform: 'scale(1)', opacity: .12}], {duration: time, easing: 'cubic-bezier(0, 0, .2, 1)', fill: 'forwards'});
-  const release = () => {
-    const fade = ink.animate([{opacity: .12}, {opacity: 0}], {duration: 220, delay: Math.max(0, time * .4 - (spread.currentTime ?? 0)), easing: 'linear', fill: 'forwards'});
-    fade.finished.then(() => ink.remove(), () => ink.remove());
-  };
-  return release;
-}
-
 const isActive = element => !element.disabled && element.getAttribute('aria-disabled') !== 'true' && !element.hasAttribute('data-flipping');
+const LIVE = '.paper:is(button, [data-interactive], [data-draggable])';
 
 /**
- * Give every interactive paper inside root its press feedback: ripple from the
- * pointer, data-pressed while held, and a centred ripple for Enter and Space.
- * One delegated listener per root, so it costs nothing per paper.
+ * Make every interactive paper inside root respond to the pointer: it leans
+ * toward the pointer on hover and gives way under it on press. One set of
+ * delegated listeners per root; pointer moves are batched to one per frame.
  */
 export function initPaper(root = globalThis.document) {
   if (root.__paperReady) return;
   root.__paperReady = true;
+  let pending = null;
+  let frame = 0;
+  const track = (element, x, y) => {
+    pending = {element, x, y};
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const {element: target, x: px, y: py} = pending;
+      const box = target.getBoundingClientRect();
+      target.style.setProperty('--paper-px', ((px - box.left) / box.width - .5).toFixed(3));
+      target.style.setProperty('--paper-py', ((py - box.top) / box.height - .5).toFixed(3));
+    });
+  };
+  const settle = element => {
+    element.style.removeProperty('--paper-px');
+    element.style.removeProperty('--paper-py');
+  };
+  root.addEventListener('pointermove', event => {
+    if (event.pointerType === 'touch' && !event.target.closest?.('[data-pressed]')) return;
+    const element = event.target.closest?.(LIVE);
+    if (element && isActive(element)) track(element, event.clientX, event.clientY);
+  });
+  root.addEventListener('pointerout', event => {
+    const element = event.target.closest?.(LIVE);
+    if (element && !element.contains(event.relatedTarget) && !element.hasAttribute('data-dragging')) settle(element);
+  });
   root.addEventListener('pointerdown', event => {
-    const element = event.target.closest?.('.paper:is(button, [data-interactive], [data-draggable])');
+    const element = event.target.closest?.(LIVE);
     if (!element || !isActive(element) || event.button > 0) return;
+    track(element, event.clientX, event.clientY);
+    if (element.hasAttribute('data-draggable')) return;   // dragging has its own motion
     element.dataset.pressed = '';
-    const release = ripple(element, {x: event.clientX, y: event.clientY});
     const end = () => {
       delete element.dataset.pressed;
-      release?.();
-      for (const type of ['pointerup', 'pointercancel', 'pointerleave']) element.removeEventListener(type, end);
+      if (event.pointerType === 'touch') settle(element);
+      for (const type of ['pointerup', 'pointercancel']) globalThis.removeEventListener(type, end);
     };
-    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) element.addEventListener(type, end);
+    for (const type of ['pointerup', 'pointercancel']) globalThis.addEventListener(type, end);
   });
+  // Keyboard presses give way at the centre and spring back.
   root.addEventListener('keydown', event => {
     if (event.repeat || (event.key !== 'Enter' && event.key !== ' ')) return;
-    const element = event.target.closest?.('.paper:is(button, [data-interactive])');
-    if (element && isActive(element)) ripple(element)?.();
+    const element = event.target.closest?.(LIVE);
+    if (!element || !isActive(element)) return;
+    element.dataset.pressed = '';
+    setTimeout(() => delete element.dataset.pressed, 110);
   });
 }
 
 /**
- * Let a paper be dragged. It rises to the top elevation while held and settles
- * back with a short glide. onDrop receives the paper and its final offset.
+ * Let a paper be picked up and dragged. It curls slightly as it leaves the
+ * table, rides high while held, and lands with a small bounce.
+ * onDrop receives the paper and its final offset.
  */
 export function makeDraggable(element, {onDrop, bounds} = {}) {
   element.dataset.draggable = '';
@@ -135,6 +172,10 @@ export function makeDraggable(element, {onDrop, bounds} = {}) {
     element.setPointerCapture(event.pointerId);
     start = {x: event.clientX - offset.x, y: event.clientY - offset.y};
     element.dataset.dragging = '';
+    if (!reduceMotion()) {
+      // A quick curl: stretched along one axis, pinched along the other, then flat.
+      element.animate([{scale: '1 1'}, {scale: '1.05 .95', offset: .35}, {scale: '1 1'}], {duration: 320, easing: 'ease-out'});
+    }
   });
   element.addEventListener('pointermove', event => {
     if (!start) return;
@@ -147,6 +188,9 @@ export function makeDraggable(element, {onDrop, bounds} = {}) {
     if (!start) return;
     start = null;
     delete element.dataset.dragging;
+    element.style.removeProperty('--paper-px');
+    element.style.removeProperty('--paper-py');
+    landPaper(element, {from: 'drop'});
     onDrop?.(element, offset);
   };
   element.addEventListener('pointerup', finish);
@@ -155,22 +199,49 @@ export function makeDraggable(element, {onDrop, bounds} = {}) {
 }
 
 /**
- * Turn a paper to the given side (or the other side): it narrows to its edge,
- * swaps faces and opens again. Resolves with the side now showing.
+ * Land a paper on the table with a springy bounce. Use it when a card is
+ * played or dealt. from: 'drop' (released in place) or 'above' (falls in).
  */
-export async function flipPaper(element, side, {duration = 300} = {}) {
+export function landPaper(element, {from = 'above'} = {}) {
+  if (reduceMotion() || typeof element.animate !== 'function') return Promise.resolve();
+  const {easing, duration} = springOf(element);
+  const keyframes = from === 'above'
+    ? [{opacity: 0, translate: '0 -28px', scale: '1.08'}, {opacity: 1, translate: '0 0', scale: '1', offset: .25}, {opacity: 1, translate: '0 0', scale: '1'}]
+    : [{scale: '1.06'}, {scale: '1'}];
+  const motion = from === 'above'
+    ? element.animate(keyframes, {duration: duration + 120, easing: 'linear'})
+    : element.animate(keyframes, {duration, easing});
+  if (from === 'above') {
+    // The fall is fast; the bounce after contact runs on the spring.
+    element.animate([{scale: '1 1'}, {scale: '1.04 .94'}, {scale: '1 1'}], {duration, delay: duration * .2, easing});
+  }
+  return motion.finished.catch(() => {});
+}
+
+/**
+ * Turn a paper over: it bends as it rises to its edge, swaps faces, and
+ * springs flat on the other side. Resolves with the side now showing.
+ */
+export async function flipPaper(element, side) {
   const next = side ?? (element.dataset.side === 'back' ? 'front' : 'back');
   if (element.dataset.side === next) return next;
   if (reduceMotion() || typeof element.animate !== 'function') {
     element.dataset.side = next;
     return next;
   }
+  const {easing, duration} = springOf(element);
+  const p = 'perspective(700px)';
   element.dataset.flipping = '';
-  const half = duration / 2;
   try {
-    await element.animate([{scale: '1 1'}, {scale: '0 1.04'}], {duration: half, easing: 'cubic-bezier(.4, 0, 1, 1)'}).finished;
+    await element.animate([
+      {transform: `${p} rotateY(0deg)`},
+      {transform: `${p} translateY(-8px) rotateY(90deg) scale(1.02, 1.06) skewY(-5deg)`}
+    ], {duration: 150, easing: 'cubic-bezier(.4, 0, 1, 1)'}).finished;
     element.dataset.side = next;
-    await element.animate([{scale: '0 1.04'}, {scale: '1 1'}], {duration: half, easing: 'cubic-bezier(0, 0, .2, 1)'}).finished;
+    await element.animate([
+      {transform: `${p} translateY(-8px) rotateY(-90deg) scale(1.02, 1.06) skewY(5deg)`},
+      {transform: `${p} rotateY(0deg)`}
+    ], {duration, easing}).finished;
   } finally {
     delete element.dataset.flipping;
   }

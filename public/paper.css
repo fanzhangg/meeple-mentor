@@ -1,46 +1,63 @@
 /*
  * Paper: the basic surface of every board game simulation.
- * Borrowing the paper metaphor of Material Design 1, a paper is an abstract
- * sheet with a shape, a surface colour and an elevation. It has no material,
- * texture or thickness; how a game's cards and tiles look is app logic.
- * Every interactive paper answers the pointer: it rises on hover, rises
- * further with an ink ripple on press, and lifts when selected or dragged.
  *
- * Performance rule: state changes only animate transform and opacity.
- * Shadows are pre-drawn on two pseudo layers and cross-faded; no CSS filter.
+ * Board game paper is springy. It gives under a finger and snaps back, curls a
+ * little when picked up, bounces when it lands and flexes as it turns over.
+ * That elasticity is this system's motion language: every change of state runs
+ * on a spring (a damped oscillation written as a CSS linear() easing), so a
+ * paper overshoots slightly and settles instead of stopping dead.
+ *
+ * A paper is abstract: a shape, a surface colour and a height above the table.
+ * What a game's cards and tiles look like is app logic.
+ *
+ * Performance rule: state changes animate only transform and opacity. Shadows
+ * are pre-drawn on two pseudo layers and cross-faded. No CSS filter, no
+ * blend modes, no transitions on box-shadow or size.
  */
 :root {
   --paper-unit: 2px;              /* shape presets are sized in units */
-  --paper-shadow-ink: 16 32 46;   /* rgb of shadows, a deep version of the site ink */
+  --paper-shadow-ink: 16 32 46;
   --paper-surface: #ffffff;
   --paper-ink: #20374b;
   --paper-back: #2f6f9f;
   --paper-back-ink: #e8f2fa;
-  --paper-ripple: #20374b;
   --paper-focus: #2f6f9f;
   --paper-table: #e6edf3;
 
-  /* Elevation: M1 z-depth 0-5 as layered key + ambient shadows. */
-  --paper-z0: 0 0 0 0 transparent;
-  --paper-z1: 0 1px 3px rgb(var(--paper-shadow-ink) / .12), 0 1px 2px rgb(var(--paper-shadow-ink) / .24);
-  --paper-z2: 0 3px 6px rgb(var(--paper-shadow-ink) / .16), 0 3px 6px rgb(var(--paper-shadow-ink) / .23);
-  --paper-z3: 0 10px 20px rgb(var(--paper-shadow-ink) / .19), 0 6px 6px rgb(var(--paper-shadow-ink) / .23);
-  --paper-z4: 0 14px 28px rgb(var(--paper-shadow-ink) / .25), 0 10px 10px rgb(var(--paper-shadow-ink) / .22);
-  --paper-z5: 0 19px 38px rgb(var(--paper-shadow-ink) / .30), 0 15px 12px rgb(var(--paper-shadow-ink) / .22);
+  /*
+   * Springs, generated from stiffness / damping (mass 1) by springEasing() in
+   * paper.js. Bouncy is the default feel; set data-paper-spring on any
+   * ancestor to switch a whole table.
+   */
+  --paper-spring-soft: linear(0, 0.0182, 0.0653, 0.1314, 0.2091, 0.2922, 0.3765, 0.4587, 0.5365, 0.6085, 0.6738, 0.7321, 0.7833, 0.8276, 0.8654, 0.8972, 0.9237, 0.9454, 0.9629, 0.9767, 0.9875, 0.9957, 1.0017, 1.006, 1.0089, 1.0106, 1.0115, 1.0118, 1.0115, 1.011, 1.0102, 1.0093, 1.0083, 1.0073, 1.0063, 1.0054, 1.0046, 1.0038, 1.0031, 1.0025, 1);
+  --paper-spring-soft-time: 660ms;      /* stiffness 150, damping 20 */
+  --paper-spring-bouncy: linear(0, 0.0612, 0.2152, 0.4194, 0.6366, 0.8382, 1.0049, 1.1265, 1.201, 1.2323, 1.2282, 1.1987, 1.1539, 1.1032, 1.054, 1.0116, 0.9792, 0.9579, 0.9471, 0.9454, 0.9504, 0.9599, 0.9715, 0.9834, 0.994, 1.0025, 1.0084, 1.0118, 1.0129, 1.0122, 1.0103, 1.0077, 1.0049, 1.0023, 1.0001, 0.9985, 0.9975, 0.997, 0.997, 0.9974, 1);
+  --paper-spring-bouncy-time: 830ms;    /* stiffness 320, damping 15 */
+  --paper-spring-snappy: linear(0, 0.017, 0.0616, 0.1253, 0.2013, 0.2838, 0.3687, 0.4525, 0.5327, 0.6078, 0.6765, 0.7383, 0.7928, 0.8403, 0.8809, 0.915, 0.9432, 0.9661, 0.9843, 0.9984, 1.0089, 1.0165, 1.0216, 1.0247, 1.0263, 1.0266, 1.0259, 1.0246, 1.0228, 1.0207, 1.0185, 1.0162, 1.014, 1.0119, 1.01, 1.0082, 1.0066, 1.0052, 1.004, 1.0029, 1);
+  --paper-spring-snappy-time: 300ms;    /* stiffness 700, damping 40 */
 
-  /* Motion. */
-  --paper-ease: cubic-bezier(.4, 0, .2, 1);        /* standard */
-  --paper-ease-out: cubic-bezier(0, 0, .2, 1);     /* entering, rising */
-  --paper-ease-in: cubic-bezier(.4, 0, 1, 1);      /* leaving */
-  --paper-fast: 120ms;   /* hover */
-  --paper-base: 200ms;   /* press, select */
-  --paper-slow: 300ms;   /* flip, drag settle */
-  --paper-ripple-time: 450ms;
-  --paper-lift-hover: 1px;
-  --paper-lift-press: 2px;
+  --paper-spring: var(--paper-spring-bouncy);
+  --paper-spring-time: var(--paper-spring-bouncy-time);
+  --paper-press-ease: cubic-bezier(.3, 0, .5, 1);   /* giving way under the finger */
+  --paper-press-time: 90ms;
+
+  /* How far paper moves. Tilt is in degrees at the paper's edge. */
+  --paper-lift-hover: 3px;
   --paper-lift-selected: 12px;
-  --paper-lift-drag: 6px;
+  --paper-lift-held: 10px;
+  --paper-tilt-max: 5deg;
+  --paper-squash: .965;           /* scale under the finger */
+  --paper-perspective: 700px;
+
+  /* Shadows by height above the table. */
+  --paper-shadow-0: 0 0 0 0 transparent;
+  --paper-shadow-1: 0 1px 1px rgb(var(--paper-shadow-ink) / .2), 0 2px 5px rgb(var(--paper-shadow-ink) / .1);
+  --paper-shadow-2: 0 2px 3px rgb(var(--paper-shadow-ink) / .16), 0 6px 12px rgb(var(--paper-shadow-ink) / .12);
+  --paper-shadow-3: 0 6px 10px rgb(var(--paper-shadow-ink) / .14), 0 16px 28px rgb(var(--paper-shadow-ink) / .18);
 }
+[data-paper-spring="soft"]   { --paper-spring: var(--paper-spring-soft);   --paper-spring-time: var(--paper-spring-soft-time); }
+[data-paper-spring="bouncy"] { --paper-spring: var(--paper-spring-bouncy); --paper-spring-time: var(--paper-spring-bouncy-time); }
+[data-paper-spring="snappy"] { --paper-spring: var(--paper-spring-snappy); --paper-spring-time: var(--paper-spring-snappy-time); }
 
 .paper-table { background: var(--paper-table); }
 
@@ -49,10 +66,11 @@
   --paper-h: 88;
   --paper-radius: 3;
   --paper-mask: none;
-  --paper-rest: var(--paper-z1);
-  --paper-raised: var(--paper-z3);
-  --paper-raise: 0;   /* 0 at rest, .5 hover, 1 pressed/selected */
+  --paper-rest: var(--paper-shadow-1);
+  --paper-raise: 0;      /* cross-fades to the lifted shadow: 0 resting, 1 held up */
   --paper-lift: 0px;
+  --paper-tilt-k: 0;     /* 1 leans toward the pointer, negative sinks under it */
+  --paper-scale: 1;
 
   position: relative;
   display: inline-block;
@@ -68,11 +86,17 @@
   text-align: inherit;
   vertical-align: top;
   -webkit-tap-highlight-color: transparent;
-  transform: translateY(calc(var(--paper-lift) * -1));
-  transition: transform var(--paper-base) var(--paper-ease);
+  /* --paper-px / --paper-py: pointer position on the paper, -.5 to .5, set by initPaper(). */
+  transform:
+    perspective(var(--paper-perspective))
+    translateY(calc(var(--paper-lift) * -1))
+    rotateX(calc(var(--paper-py, 0) * 2 * var(--paper-tilt-k) * var(--paper-tilt-max)))
+    rotateY(calc(var(--paper-px, 0) * -2 * var(--paper-tilt-k) * var(--paper-tilt-max)))
+    scale(var(--paper-scale));
+  transition: transform var(--paper-spring-time) var(--paper-spring);
 }
 
-/* Two shadow layers: resting and raised. States cross-fade them (opacity only). */
+/* Two shadow layers: resting and lifted. States cross-fade them. */
 .paper::before,
 .paper::after {
   content: "";
@@ -84,30 +108,28 @@
 }
 .paper::before { box-shadow: var(--paper-rest); }
 .paper::after {
-  box-shadow: var(--paper-raised);
+  box-shadow: var(--paper-shadow-3);
   opacity: var(--paper-raise);
-  transition: opacity var(--paper-base) var(--paper-ease);
+  transition: opacity calc(var(--paper-spring-time) * .5) ease-out;
 }
 
-/* ---- Elevation (resting level; pressing raises two levels) ---- */
-.paper[data-elevation="0"] { --paper-rest: var(--paper-z0); --paper-raised: var(--paper-z2); }
-.paper[data-elevation="1"] { --paper-rest: var(--paper-z1); --paper-raised: var(--paper-z3); }
-.paper[data-elevation="2"] { --paper-rest: var(--paper-z2); --paper-raised: var(--paper-z4); }
-.paper[data-elevation="3"] { --paper-rest: var(--paper-z3); --paper-raised: var(--paper-z5); }
-.paper[data-elevation="4"] { --paper-rest: var(--paper-z4); --paper-raised: var(--paper-z5); }
-.paper[data-elevation="5"] { --paper-rest: var(--paper-z5); --paper-raised: var(--paper-z5); }
+/* ---- Height above the table (resting) ---- */
+.paper[data-elevation="0"] { --paper-rest: var(--paper-shadow-0); }
+.paper[data-elevation="1"] { --paper-rest: var(--paper-shadow-1); }
+.paper[data-elevation="2"] { --paper-rest: var(--paper-shadow-2); }
+.paper[data-elevation="3"] { --paper-rest: var(--paper-shadow-3); }
 
 /* ---- Shapes (preset proportions in units) ---- */
 .paper[data-shape="card"]      { --paper-w: 63;  --paper-h: 88;  --paper-radius: 3; }
 .paper[data-shape="card-mini"] { --paper-w: 44;  --paper-h: 63;  --paper-radius: 2.5; }
 .paper[data-shape="tile"]      { --paper-w: 40;  --paper-h: 40;  --paper-radius: 1.5; }
 .paper[data-shape="token"]     { --paper-w: 24;  --paper-h: 24;  --paper-radius: 999; }
-.paper[data-shape="sheet"]     { --paper-w: 148; --paper-h: 210; --paper-radius: 0; }
-.paper[data-shape="board"]     { --paper-w: 300; --paper-h: 200; --paper-radius: 1; }
+.paper[data-shape="sheet"]     { --paper-w: 148; --paper-h: 210; --paper-radius: 0; --paper-tilt-max: 1.5deg; }
+.paper[data-shape="board"]     { --paper-w: 300; --paper-h: 200; --paper-radius: 1; --paper-tilt-max: 1deg; --paper-squash: .99; }
 /*
- * Hexes and custom outlines are masked. A mask would also clip box-shadow, so
- * their shadow layers use a second, pre-blurred mask of the same outline:
- * rendered once as an image and then only faded and moved.
+ * Hexes and custom outlines are masked, which would clip box-shadow, so their
+ * shadow layers use a pre-blurred mask of the same outline: rasterised once,
+ * then only faded and moved.
  */
 .paper[data-shape="hex"] {
   --paper-w: 43.3; --paper-h: 50; --paper-radius: 0;
@@ -122,10 +144,8 @@
   --paper-shadow-inset: -13.86% -12%;
 }
 /* data-shape="custom": set --paper-w, --paper-h, --paper-mask, and optionally a blurred --paper-shadow-mask. */
-.paper[data-shape^="hex"]::before,
-.paper[data-shape^="hex"]::after,
-.paper[data-shape="custom"]::before,
-.paper[data-shape="custom"]::after {
+.paper:is([data-shape^="hex"], [data-shape="custom"])::before,
+.paper:is([data-shape^="hex"], [data-shape="custom"])::after {
   inset: var(--paper-shadow-inset, 0);
   border-radius: 0;
   box-shadow: none;
@@ -133,15 +153,11 @@
   -webkit-mask: var(--paper-shadow-mask, var(--paper-mask)) center / 100% 100% no-repeat;
   mask: var(--paper-shadow-mask, var(--paper-mask)) center / 100% 100% no-repeat;
 }
-.paper[data-shape^="hex"]::before,
-.paper[data-shape="custom"]::before { opacity: var(--paper-mask-alpha, .45); transform: translateY(var(--paper-mask-y, 2px)); }
-.paper[data-shape^="hex"]::after,
-.paper[data-shape="custom"]::after { opacity: calc(var(--paper-raise) * .55); transform: translateY(8px) scale(1.05); }
+.paper:is([data-shape^="hex"], [data-shape="custom"])::before { opacity: var(--paper-mask-alpha, .45); transform: translateY(var(--paper-mask-y, 2px)); }
+.paper:is([data-shape^="hex"], [data-shape="custom"])::after { opacity: calc(var(--paper-raise) * .5); transform: translateY(10px) scale(1.06); }
 .paper[data-elevation="0"]:is([data-shape^="hex"], [data-shape="custom"]) { --paper-mask-alpha: 0; }
-.paper[data-elevation="2"]:is([data-shape^="hex"], [data-shape="custom"]) { --paper-mask-alpha: .55; --paper-mask-y: 3px; }
-.paper[data-elevation="3"]:is([data-shape^="hex"], [data-shape="custom"]),
-.paper[data-elevation="4"]:is([data-shape^="hex"], [data-shape="custom"]),
-.paper[data-elevation="5"]:is([data-shape^="hex"], [data-shape="custom"]) { --paper-mask-alpha: .65; --paper-mask-y: 6px; }
+.paper[data-elevation="2"]:is([data-shape^="hex"], [data-shape="custom"]) { --paper-mask-alpha: .55; --paper-mask-y: 4px; }
+.paper[data-elevation="3"]:is([data-shape^="hex"], [data-shape="custom"]) { --paper-mask-alpha: .6; --paper-mask-y: 8px; }
 
 /* ---- Faces ---- */
 .paper__face {
@@ -155,37 +171,30 @@
   mask: var(--paper-mask) center / 100% 100% no-repeat;
   backface-visibility: hidden;
 }
-.paper__back {
-  background: var(--paper-back);
-  color: var(--paper-back-ink);
-}
+.paper__back { background: var(--paper-back); color: var(--paper-back-ink); }
 .paper .paper__back { visibility: hidden; }
 .paper[data-side="back"] .paper__back { visibility: visible; }
 .paper[data-side="back"] .paper__front { visibility: hidden; }
 
-/* State overlay: a flat tint, faded in for disabled papers. */
+/* Light catching the bent paper: a highlight that follows the tilt. Opacity only. */
+.paper__face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(calc(135deg + var(--paper-px, 0) * 60deg), #ffffff59, transparent 55%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease-out;
+}
+/* Disabled tint. */
 .paper__face::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--paper-surface-tint, rgb(var(--paper-shadow-ink) / .22));
+  background: rgb(var(--paper-shadow-ink) / .22);
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--paper-base) var(--paper-ease);
-}
-
-/* Ink ripple, added by initPaper() at the pointer. Scales and fades only. */
-.paper__ripple {
-  position: absolute;
-  z-index: 1;
-  width: var(--ripple-size);
-  height: var(--ripple-size);
-  left: calc(var(--ripple-x) - var(--ripple-size) / 2);
-  top: calc(var(--ripple-y) - var(--ripple-size) / 2);
-  border-radius: 50%;
-  background: var(--paper-ripple);
-  opacity: 0;
-  pointer-events: none;
+  transition: opacity 200ms ease-out;
 }
 
 /* ---- Interaction ---- */
@@ -193,25 +202,41 @@ button.paper { cursor: pointer; touch-action: manipulation; }
 .paper[data-draggable] { cursor: grab; touch-action: none; }
 .paper[data-dragging] { cursor: grabbing; }
 
+/* Hover: rise a little and lean toward the pointer. */
 @media (hover: hover) {
-  .paper:is(button, [data-interactive]):not(:disabled, [aria-disabled="true"]):hover,
-  .paper[data-state="hover"] { --paper-raise: .5; --paper-lift: var(--paper-lift-hover); transition-duration: var(--paper-fast); }
+  .paper:is(button, [data-interactive], [data-draggable]):not(:disabled, [aria-disabled="true"]):hover {
+    --paper-lift: var(--paper-lift-hover); --paper-raise: .35; --paper-tilt-k: 1;
+  }
+  .paper:is(button, [data-interactive], [data-draggable]):not(:disabled, [aria-disabled="true"]):hover .paper__face::before { opacity: 1; }
 }
-.paper[data-state="hover"] { --paper-raise: .5; --paper-lift: var(--paper-lift-hover); }
+.paper[data-state="hover"] { --paper-lift: var(--paper-lift-hover); --paper-raise: .35; --paper-tilt-k: 1; --paper-px: .3; --paper-py: -.25; }
+.paper[data-state="hover"] .paper__face::before { opacity: 1; }
+
+/* Press: the paper gives way under the finger (fast), then springs back on release. */
 .paper:is(button, [data-interactive]):not(:disabled, [aria-disabled="true"]):active,
 .paper[data-pressed],
-.paper[data-state="pressed"] { --paper-raise: 1; --paper-lift: var(--paper-lift-press); }
+.paper[data-state="pressed"] {
+  --paper-lift: 0px; --paper-raise: 0; --paper-tilt-k: -1.6; --paper-scale: var(--paper-squash);
+  transition: transform var(--paper-press-time) var(--paper-press-ease);
+}
+.paper[data-state="pressed"] { --paper-px: .3; --paper-py: -.25; }
+
+/* Selected: held up out of the row, level. */
 .paper[aria-pressed="true"],
 .paper[aria-selected="true"],
-.paper[data-state="selected"] { --paper-raise: 1; --paper-lift: var(--paper-lift-selected); }
+.paper[data-state="selected"] { --paper-lift: var(--paper-lift-selected); --paper-raise: 1; }
 .paper[aria-pressed="true"] .paper__face,
 .paper[aria-selected="true"] .paper__face,
 .paper[data-state="selected"] .paper__face { box-shadow: inset 0 0 0 2px var(--paper-focus); }
+
+/* Held while dragging: high, slightly enlarged, leaning into the motion. */
 .paper[data-dragging],
-.paper[data-state="dragging"] { --paper-raise: 1; --paper-lift: var(--paper-lift-drag); --paper-raised: var(--paper-z5); z-index: 10; transition: none; }
+.paper[data-state="dragging"] { --paper-lift: var(--paper-lift-held); --paper-raise: 1; --paper-scale: 1.04; --paper-tilt-k: .6; z-index: 10; }
+.paper[data-state="dragging"] { --paper-px: -.3; --paper-py: .1; }
+
 .paper:disabled,
 .paper[aria-disabled="true"],
-.paper[data-state="disabled"] { --paper-raise: 0; --paper-lift: 0px; cursor: not-allowed; }
+.paper[data-state="disabled"] { --paper-lift: 0px; --paper-raise: 0; --paper-tilt-k: 0; cursor: not-allowed; }
 .paper:disabled .paper__face::after,
 .paper[aria-disabled="true"] .paper__face::after,
 .paper[data-state="disabled"] .paper__face::after { opacity: 1; }
@@ -220,6 +245,6 @@ button.paper { cursor: pointer; touch-action: manipulation; }
 .paper[data-flipping] { pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .paper, .paper::after, .paper__face::after { transition: none; }
-  .paper { --paper-lift-hover: 0px; --paper-lift-press: 0px; }
+  .paper, .paper::after, .paper__face::before, .paper__face::after { transition: none; }
+  .paper { --paper-tilt-max: 0deg; --paper-squash: 1; }
 }

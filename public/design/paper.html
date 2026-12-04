@@ -11,12 +11,12 @@ main{max-width:1120px;margin:auto;padding:48px 24px 64px}
 h1{font-size:clamp(28px,5vw,42px);line-height:1.2;margin:12px 0}
 h2{font-size:20px;margin:0 0 4px}
 p{margin:8px 0;color:var(--muted)}
-.intro{max-width:660px}
-.sheet-nav{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0 28px}
-.principles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0 0 8px}
-.principles div{padding:16px 18px;border-radius:16px;background:#fff;border:1px solid var(--line)}
-.principles b{display:block;color:var(--ink)}
-.principles span{font-size:14px;color:var(--muted)}
+.intro{max-width:680px}
+.sheet-nav{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0 24px}
+.feel{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;margin:0 -16px;background:#f6f9fcee;border-bottom:1px solid var(--line)}
+.feel b{color:var(--ink);font-size:15px}
+.feel .options{display:flex;gap:8px;flex-wrap:wrap}
+.feel span.hint{font-size:13px;color:var(--muted)}
 section.panel{min-width:0;margin-top:24px;border:1px solid var(--line);border-radius:20px;background:#fff;overflow:hidden}
 .panel-head{padding:24px 24px 16px}
 .note{font-size:14px}
@@ -25,8 +25,15 @@ section.panel{min-width:0;margin-top:24px;border:1px solid var(--line);border-ra
 .stage figcaption{font-size:13px;line-height:1.4;text-align:center;color:#41586b}
 .stage figcaption b{display:block;font-weight:600;color:var(--ink)}
 .label{position:absolute;inset:0;display:grid;place-items:center;font-weight:600;font-size:13px;color:#4d5a63;text-align:center;line-height:1.3}
-.elev{--paper-unit:1.8px}
-.elev .paper{--paper-w:56;--paper-h:56}
+.springs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+.spring{display:grid;gap:12px;justify-items:center;padding:28px 20px;--paper-unit:1.8px}
+.spring+.spring{border-left:1px solid #d3dde6}
+.spring svg{width:100%;max-width:240px;height:110px;overflow:visible}
+.spring svg path.curve{fill:none;stroke:var(--accent);stroke-width:2.5}
+.spring svg line{stroke:#b8c8d6;stroke-dasharray:3 4}
+.spring svg text{font-size:11px;fill:#5c7182}
+.spring h3{margin:0;font-size:16px;color:var(--ink)}
+.spring p{margin:0;font-size:13px;text-align:center}
 .states .paper{--paper-w:50;--paper-h:70}
 table.tokens{width:100%;border-collapse:collapse;font-size:14px}
 table.tokens th,table.tokens td{text-align:left;padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
@@ -38,7 +45,6 @@ table.tokens code{font-size:13px;color:var(--ink)}
 .drag-board{position:relative;width:min(100%,420px);height:220px;border-radius:12px;background:#d7e2ea;margin:0 auto;touch-action:none}
 .drag-board .paper{position:absolute}
 .flip-wrap{display:grid;justify-items:center;gap:16px;width:100%}
-/* Demo art: games provide their own. */
 .demo-card{position:absolute;inset:0;font-family:Georgia,"Times New Roman",serif;color:#1d2a36}
 .demo-card.red{color:#b9473f}
 .demo-card .corner{position:absolute;display:grid;justify-items:center;line-height:1;font-size:calc(7*var(--paper-unit));font-weight:700}
@@ -49,7 +55,6 @@ table.tokens code{font-size:13px;color:var(--ink)}
 .back-mark{position:absolute;inset:0;display:grid;place-items:center}
 .back-mark img{width:42%;border-radius:50%}
 .token-num{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;color:#fff;font-size:calc(10*var(--paper-unit))}
-/* Playground */
 .playground{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr)}
 .paper-controls{display:grid;gap:16px;align-content:start;padding:24px;border-right:1px solid var(--line)}
 .paper-controls label{display:grid;gap:6px;font-size:14px;font-weight:600;color:var(--ink)}
@@ -57,26 +62,23 @@ table.tokens code{font-size:13px;color:var(--ink)}
 .paper-controls select{padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}
 .paper-controls output{font-weight:400;color:var(--muted)}
 .paper-controls input[type=color]{width:56px;height:44px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:4px}
-.paper-controls .check{display:flex;gap:8px;align-items:center;font-weight:400}
 .preview{display:grid;place-items:center;min-height:360px;padding:32px 16px;--paper-unit:2.4px}
 pre.snippet{margin:0;padding:16px 24px;background:#f5f9fd;border-top:1px solid var(--line);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:#344b5c}
-/* Trick demo */
 .trick-table{padding:24px;display:grid;gap:20px;--paper-unit:1.5px}
 .seats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;text-align:center}
 .seat{display:grid;justify-items:center;gap:8px;font-size:13px;color:#41586b}
 .trick{display:flex;justify-content:center;gap:12px;min-height:calc(88*1.5px + 24px);align-items:flex-end;flex-wrap:wrap}
-.hand{display:flex;justify-content:center;padding-top:20px}
+.hand{display:flex;justify-content:center;padding-top:24px}
 .hand .paper{margin-left:calc(-18*var(--paper-unit))}
 .hand .paper:first-child{margin-left:0}
 .trick-status{text-align:center;min-height:1.6em;margin:0;color:var(--ink)}
 .trick-actions{display:flex;justify-content:center}
 @media(max-width:760px){
   main{padding:28px 16px}
-  .principles,.motion-row,.playground{grid-template-columns:minmax(0,1fr)}
-  .motion-row>.stage+.stage{border-left:0;border-top:1px solid #d3dde6}
+  .springs,.motion-row,.playground{grid-template-columns:minmax(0,1fr)}
+  .spring+.spring,.motion-row>.stage+.stage{border-left:0;border-top:1px solid #d3dde6}
   .panel-head{padding:20px 16px 12px}
   .stage{padding:28px 16px;gap:28px 18px;--paper-unit:1.2px}
-  .elev{--paper-unit:1.4px}
   .scroll{padding:0 16px 16px}
   .paper-controls{border-right:0;border-bottom:1px solid var(--line);padding:20px 16px}
   .trick-table{--paper-unit:1.1px;padding:20px 12px}
@@ -84,43 +86,48 @@ pre.snippet{margin:0;padding:16px 24px;background:#f5f9fd;border-top:1px solid v
 }
 </style>
 </head>
-<body><main>
+<body><main id="main" data-paper-spring="bouncy">
 <div class="eyebrow">MEEPLE MENTOR / SIMULATION</div>
-<h1>纸张：模拟桌面的基本表面</h1>
-<p class="intro">借用 Material Design 1 的纸张隐喻：卡牌、板块、指示物和版图都是一张抽象的纸，只有<strong>形状</strong>、<strong>表面颜色</strong>和<strong>高度</strong>。纸张不描述材质、纹理或厚度，外观由各游戏决定。每张可操作的纸都会回应操作：悬停时浮起，按下时继续升高并泛起水波纹。</p>
+<h1>纸张：有弹性的桌面</h1>
+<p class="intro">桌游的纸是有弹性的：手指按下去会微微弯曲，松开会弹回；拿起时轻轻卷一下，落到桌上会弹一下，翻面时会弯折。这套系统把这种弹性作为动效语言。每次状态变化都由弹簧驱动，略微越过目标再停稳。纸张本身是抽象的，只有形状、表面颜色和离桌面的高度，外观由各游戏决定。</p>
 <nav class="sheet-nav"><a class="ui-button ui-button--secondary" href="./buttons.html">按钮规范</a><a class="ui-button ui-button--secondary" href="./typography.html">文字排版</a></nav>
-<div class="principles">
-  <div><b>纸是唯一的表面</b><span>配件、面板和弹出层都由纸张组成，彼此不会穿透。</span></div>
-  <div><b>高度表达层级</b><span>越高的纸越接近玩家：静置、悬停、按下、选中、拖动依次升高。</span></div>
-  <div><b>动效回应操作</b><span>每次悬停和点击都有反馈，动画只改变位移和透明度。</span></div>
+<div class="feel" role="group" aria-label="手感">
+  <b>手感</b>
+  <div class="options" id="feel-options">
+    <button class="ui-button ui-button--secondary" type="button" data-feel="soft" aria-pressed="false">柔软</button>
+    <button class="ui-button ui-button--secondary" type="button" data-feel="bouncy" aria-pressed="true">弹跳</button>
+    <button class="ui-button ui-button--secondary" type="button" data-feel="snappy" aria-pressed="false">干脆</button>
+  </div>
+  <span class="hint">切换后，整页的纸都用这种弹簧</span>
 </div>
 
-<section class="panel" aria-labelledby="elev-title">
-  <div class="panel-head"><h2 id="elev-title">01 · 高度</h2><p class="note">六级高度 z0–z5，阴影由主光源和环境光两层组成。把指针移上去或按住试试：每张纸在自己的静置高度上再升两级。</p></div>
-  <div class="stage paper-table elev" id="elevation-stage"></div>
-</section>
-
-<section class="panel" aria-labelledby="shape-title">
-  <div class="panel-head"><h2 id="shape-title">02 · 形状</h2><p class="note">常见配件的比例预设，单位为 <code>--paper-unit</code>（默认 2px）。六角格用遮罩裁形，阴影使用同形状的预模糊遮罩。也可以传入任意遮罩做异形纸张。全部可以点击。</p></div>
-  <div class="stage paper-table" id="shape-stage"></div>
+<section class="panel" aria-labelledby="spring-title">
+  <div class="panel-head"><h2 id="spring-title">01 · 弹性</h2><p class="note">三种弹簧，由刚度和阻尼算出，写成 CSS <code>linear()</code> 缓动。曲线越过虚线的部分就是回弹。点击下面的纸感受一下。</p></div>
+  <div class="springs paper-table" id="springs"></div>
 </section>
 
 <section class="panel" aria-labelledby="state-title">
-  <div class="panel-head"><h2 id="state-title">03 · 状态</h2><p class="note">固定展示每种状态。真实页面中由指针、键盘和 <code>aria-*</code> 属性触发。</p></div>
+  <div class="panel-head"><h2 id="state-title">02 · 状态</h2><p class="note">悬停时朝指针一侧抬起；按下时这一侧被压下去，整张纸略微缩小，松开后弹回；选中时被举起；拖动时卷起后浮在最上层。下面固定展示每种状态，真实页面由指针、键盘和 <code>aria-*</code> 属性触发。</p></div>
   <div class="stage paper-table states" id="state-stage"></div>
 </section>
 
+<section class="panel" aria-labelledby="shape-title">
+  <div class="panel-head"><h2 id="shape-title">03 · 形状与高度</h2><p class="note">常见配件的比例预设，单位为 <code>--paper-unit</code>（默认 2px）。离桌面的高度分四级：0 平放（版图），1 放在桌上，2 手牌，3 被拿起。大纸张倾斜幅度更小，显得更厚重。全部可以悬停和点击。</p></div>
+  <div class="stage paper-table" id="shape-stage"></div>
+</section>
+
 <section class="panel" aria-labelledby="motion-title">
-  <div class="panel-head"><h2 id="motion-title">04 · 动效</h2><p class="note">标准缓动用于状态切换，减速缓动用于升起和进入，加速缓动用于离开。系统开启“减少动态效果”时只切换状态，不播放位移和水波纹。</p></div>
+  <div class="panel-head"><h2 id="motion-title">04 · 动作</h2><p class="note">按下用短促的缓动“让开”，其他动作都用弹簧。系统开启“减少动态效果”时，只切换状态，不倾斜、不回弹。</p></div>
   <div class="scroll"><table class="tokens">
-    <thead><tr><th>场景</th><th>时长</th><th>缓动</th><th>变化</th></tr></thead>
+    <thead><tr><th>动作</th><th>时长</th><th>缓动</th><th>纸怎么动</th></tr></thead>
     <tbody>
-      <tr><td>悬停</td><td>120ms</td><td><code>--paper-ease</code></td><td>上浮 1px，抬升阴影淡入一半</td></tr>
-      <tr><td>按下</td><td>200ms</td><td><code>--paper-ease</code></td><td>上浮 2px，抬升阴影完全显示，从指针处扩散水波纹</td></tr>
-      <tr><td>水波纹</td><td>450ms</td><td><code>--paper-ease-out</code></td><td>缩放 0.1 → 1，松开后淡出</td></tr>
-      <tr><td>选中</td><td>200ms</td><td><code>--paper-ease</code></td><td>上浮 12px，蓝色内描边</td></tr>
-      <tr><td>拖动</td><td>跟随指针</td><td>—</td><td>升到 z5，置于最上层</td></tr>
-      <tr><td>翻面</td><td>300ms</td><td>先加速、后减速</td><td>横向收窄到 0，换面后展开</td></tr>
+      <tr><td>悬停</td><td>弹簧</td><td><code>--paper-spring</code></td><td>抬起 3px，朝指针一侧倾斜最多 5°，高光随之移动</td></tr>
+      <tr><td>按下</td><td>90ms</td><td><code>--paper-press-ease</code></td><td>指针处压下去，整张缩小到 96.5%</td></tr>
+      <tr><td>松开</td><td>弹簧</td><td><code>--paper-spring</code></td><td>弹回原形，略微越过再停稳</td></tr>
+      <tr><td>选中</td><td>弹簧</td><td><code>--paper-spring</code></td><td>举起 12px，蓝色内描边</td></tr>
+      <tr><td>拿起</td><td>320ms</td><td>减速</td><td>先卷一下（横向拉长、纵向收窄）再展平，举到最高</td></tr>
+      <tr><td>落下</td><td>弹簧</td><td><code>--paper-spring</code></td><td>从高处落下，接触桌面时压扁再弹回</td></tr>
+      <tr><td>翻面</td><td>150ms + 弹簧</td><td>先加速，后弹簧</td><td>立起时向一侧弯折，翻过去后弹平</td></tr>
     </tbody>
   </table></div>
   <div class="motion-row">
@@ -130,13 +137,14 @@ pre.snippet{margin:0;padding:16px 24px;background:#f5f9fd;border-top:1px solid v
 </section>
 
 <section class="panel" aria-labelledby="play-title">
-  <div class="panel-head"><h2 id="play-title">05 · 调试台</h2><p class="note">组合参数，复制下方的调用代码。</p></div>
+  <div class="panel-head"><h2 id="play-title">05 · 调试台</h2><p class="note">调刚度和阻尼，做一个自己的弹簧。下方显示生成的缓动和调用代码。</p></div>
   <div class="playground">
     <form class="paper-controls" id="controls">
       <label>形状<select name="shape"></select></label>
-      <label>高度 <output name="elevationOut"></output><input type="range" name="elevation" min="0" max="5" step="1" value="1"></label>
+      <label>刚度 <output name="stiffnessOut"></output><input type="range" name="stiffness" min="80" max="900" step="10" value="320"></label>
+      <label>阻尼 <output name="dampingOut"></output><input type="range" name="damping" min="6" max="60" step="1" value="15"></label>
+      <label>高度 <output name="elevationOut"></output><input type="range" name="elevation" min="0" max="3" step="1" value="1"></label>
       <label>表面颜色<input type="color" name="color" value="#ffffff"></label>
-      <label class="check"><input type="checkbox" name="interactive" checked>可操作（悬停、按下、水波纹）</label>
       <button class="ui-button ui-button--secondary" type="button" id="flip-button">翻面</button>
     </form>
     <div>
@@ -147,7 +155,7 @@ pre.snippet{margin:0;padding:16px 24px;background:#f5f9fd;border-top:1px solid v
 </section>
 
 <section class="panel" aria-labelledby="trick-title">
-  <div class="panel-head"><h2 id="trick-title">06 · 牌桌试玩</h2><p class="note">教学的目标形态：玩家真的出几手牌。点一张手牌出牌，其他三家的牌背面朝上落下后翻开。</p></div>
+  <div class="panel-head"><h2 id="trick-title">06 · 牌桌试玩</h2><p class="note">教学的目标形态：玩家真的出几手牌。点一张手牌出牌，它会落到桌上弹一下；其他三家的牌背面朝上落下，再翻开。</p></div>
   <div class="trick-table paper-table">
     <div class="seats" id="seats"></div>
     <div class="trick" id="trick" aria-live="polite"></div>

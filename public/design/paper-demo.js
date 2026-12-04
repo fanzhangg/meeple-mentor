@@ -1,4 +1,4 @@
-import {createPaper, flipPaper, initPaper, SHAPES} from '../paper.js';
+import {createPaper, flipPaper, initPaper, landPaper, springEasing, SHAPES, SPRINGS} from '../paper.js';
 
 initPaper(document);
 
@@ -7,6 +7,11 @@ const el = (tag, className, text) => {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
+  return node;
+};
+const svg = (tag, attrs = {}) => {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
   return node;
 };
 const figure = (paper, title, detail) => {
@@ -40,37 +45,51 @@ const cardBack = () => {
   return mark;
 };
 
-/* 01 · Elevation */
+/* Feel switch */
 {
-  const stage = $('#elevation-stage');
-  const notes = ['与桌面齐平', '静置的卡牌', '手牌、板块', '浮起的面板', '对话框', '拖动中'];
-  for (let z = 0; z <= 5; z += 1) {
-    stage.append(figure(createPaper({shape: 'tile', elevation: z, interactive: true, back: false, label: `高度 ${z}`, front: label(`z${z}`)}), `z${z}`, notes[z]));
+  const main = $('#main');
+  const buttons = [...document.querySelectorAll('[data-feel]')];
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      main.dataset.paperSpring = button.dataset.feel;
+      for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
+    });
   }
 }
 
-/* 02 · Shapes */
+/* Spring curve: easing values plotted over time, with the target line. */
+const curve = (spring, {width = 240, height = 110} = {}) => {
+  const {easing, duration, overshoot} = springEasing(spring);
+  const values = easing.slice(7, -1).split(',').map(Number);
+  const top = 1.35;
+  const y = v => height - 14 - (v / top) * (height - 24);
+  const path = values.map((v, i) => `${i ? 'L' : 'M'}${(i / (values.length - 1) * width).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
+  const plot = svg('svg', {viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': `弹簧曲线，${duration} 毫秒，回弹 ${Math.round(overshoot * 100)}%`});
+  plot.append(svg('line', {x1: 0, x2: width, y1: y(1), y2: y(1)}), svg('path', {class: 'curve', d: path}));
+  const caption = svg('text', {x: 0, y: height});
+  caption.textContent = `${duration}ms · 回弹 ${Math.round(overshoot * 100)}%`;
+  plot.append(caption);
+  return plot;
+};
+
+/* 01 · Springs */
 {
-  const stage = $('#shape-stage');
-  const items = [
-    [{shape: 'card', front: cardFace({rank: 'A', suit: SUITS[0]})}, '卡牌 card', '63 × 88'],
-    [{shape: 'card-mini', side: 'back', back: cardBack()}, '小卡 card-mini', '44 × 63 · 背面'],
-    [{shape: 'tile', front: label('tile')}, '板块 tile', '40 × 40'],
-    [{shape: 'hex', color: '#6f9d5f', front: label('')}, '六角格 hex', '尖顶'],
-    [{shape: 'hex-flat', color: '#4f86b5', front: label('')}, '六角格 hex-flat', '平顶'],
-    [{shape: 'token', color: '#d8aa3a', front: Object.assign(el('span', 'token-num'), {textContent: '5'})}, '指示物 token', '直径 24'],
-    [{shape: 'sheet', front: label('sheet')}, '纸张 sheet', '148 × 210'],
-    [{shape: 'board', elevation: 0, color: '#e7efe1', front: label('board · z0')}, '版图 board', '300 × 200 · 平放']
-  ];
-  for (const [options, title, detail] of items) {
-    stage.append(figure(createPaper({interactive: true, label: title, back: options.back ?? false, ...options}), title, detail));
+  const stage = $('#springs');
+  const names = {soft: ['柔软', '临界阻尼，几乎不越过目标，像厚纸板。'], bouncy: ['弹跳', '明显回弹一两次，像扑克牌。默认手感。'], snappy: ['干脆', '很快到位，轻微回弹，适合频繁操作。']};
+  for (const [key, spring] of Object.entries(SPRINGS)) {
+    const column = el('div', 'spring');
+    column.dataset.paperSpring = key;
+    const tile = createPaper({shape: 'card', elevation: 2, interactive: true, back: false, label: `${names[key][0]}：点击落下`, front: cardFace({rank: 'A', suit: SUITS[key === 'bouncy' ? 1 : 0]})});
+    tile.addEventListener('click', () => landPaper(tile));
+    column.append(el('h3', '', `${names[key][0]} · k${spring.stiffness} / c${spring.damping}`), curve(spring), tile, el('p', '', names[key][1]));
+    stage.append(column);
   }
 }
 
-/* 03 · States */
+/* 02 · States */
 {
   const stage = $('#state-stage');
-  const states = [['rest', '静置'], ['hover', '悬停'], ['pressed', '按下'], ['selected', '选中'], ['focus', '键盘焦点'], ['dragging', '拖动'], ['disabled', '不可用']];
+  const states = [['rest', '静置'], ['hover', '悬停'], ['pressed', '按下'], ['selected', '选中'], ['dragging', '拿起'], ['focus', '键盘焦点'], ['disabled', '不可用']];
   for (const [state, name] of states) {
     const paper = createPaper({shape: 'card', back: false, front: label(name)});
     if (state !== 'rest') paper.dataset.state = state;
@@ -78,28 +97,45 @@ const cardBack = () => {
   }
 }
 
+/* 03 · Shapes and heights */
+{
+  const stage = $('#shape-stage');
+  const items = [
+    [{shape: 'card', front: cardFace({rank: 'A', suit: SUITS[0]})}, '卡牌 card', '63 × 88 · 高度 1'],
+    [{shape: 'card-mini', elevation: 2, side: 'back', back: cardBack()}, '小卡 card-mini', '44 × 63 · 高度 2'],
+    [{shape: 'tile', front: label('tile')}, '板块 tile', '40 × 40'],
+    [{shape: 'hex', color: '#6f9d5f', front: label('')}, '六角格 hex', '尖顶'],
+    [{shape: 'hex-flat', color: '#4f86b5', front: label('')}, '六角格 hex-flat', '平顶'],
+    [{shape: 'token', color: '#d8aa3a', front: Object.assign(el('span', 'token-num'), {textContent: '5'})}, '指示物 token', '直径 24'],
+    [{shape: 'sheet', front: label('sheet')}, '纸张 sheet', '148 × 210'],
+    [{shape: 'board', elevation: 0, color: '#e7efe1', front: label('board · 高度 0')}, '版图 board', '300 × 200 · 平放']
+  ];
+  for (const [options, title, detail] of items) {
+    stage.append(figure(createPaper({interactive: true, label: title, back: options.back ?? false, ...options}), title, detail));
+  }
+}
+
 /* 04 · Motion: flip and drag */
 {
   const wrap = $('#flip-demo');
-  const card = createPaper({shape: 'card', interactive: true, label: '翻面示例', front: cardFace({rank: 'K', suit: SUITS[1]}), back: cardBack()});
+  const card = createPaper({shape: 'card', elevation: 2, interactive: true, label: '翻面示例', front: cardFace({rank: 'K', suit: SUITS[1]}), back: cardBack()});
   card.addEventListener('click', () => flipPaper(card));
   wrap.append(card, el('p', 'note', '点击卡牌翻面'));
 
   const board = $('#drag-board');
-  const colors = ['#b9473f', '#2f6f9f', '#d8aa3a'];
-  colors.forEach((color, i) => {
+  ['#b9473f', '#2f6f9f', '#d8aa3a'].forEach((color, i) => {
     const token = createPaper({shape: 'token', color, back: false, label: `指示物 ${i + 1}`, draggable: {
-      bounds: (next, element) => {
-        const max = {x: board.clientWidth - element.offsetWidth - element.offsetLeft, y: board.clientHeight - element.offsetHeight - element.offsetTop};
-        return {x: Math.min(Math.max(next.x, -element.offsetLeft), max.x), y: Math.min(Math.max(next.y, -element.offsetTop), max.y)};
-      }
+      bounds: (next, element) => ({
+        x: Math.min(Math.max(next.x, -element.offsetLeft), board.clientWidth - element.offsetWidth - element.offsetLeft),
+        y: Math.min(Math.max(next.y, -element.offsetTop), board.clientHeight - element.offsetHeight - element.offsetTop)
+      })
     }});
     token.style.setProperty('--paper-unit', '2px');
     token.style.left = `${40 + i * 80}px`;
     token.style.top = '80px';
     board.append(token);
   });
-  board.append(Object.assign(el('p', 'note', '拖动指示物'), {style: 'position:absolute;left:12px;bottom:4px;margin:0'}));
+  board.append(Object.assign(el('p', 'note', '拖动指示物：拿起会卷一下，放下会弹一下'), {style: 'position:absolute;left:12px;bottom:4px;margin:0'}));
 }
 
 /* 05 · Playground */
@@ -115,15 +151,21 @@ const cardBack = () => {
 
   const render = () => {
     frame = 0;
-    const options = {shape: form.shape.value, elevation: Number(form.elevation.value), color: form.color.value, interactive: form.interactive.checked, side};
-    form.elevationOut.value = `z${options.elevation}`;
+    const spring = {stiffness: Number(form.stiffness.value), damping: Number(form.damping.value)};
+    const {easing, duration, overshoot} = springEasing(spring);
+    form.stiffnessOut.value = spring.stiffness;
+    form.dampingOut.value = `${spring.damping}（回弹 ${Math.round(overshoot * 100)}%，${duration}ms）`;
+    form.elevationOut.value = form.elevation.value;
+    preview.style.setProperty('--paper-spring', easing);
+    preview.style.setProperty('--paper-spring-time', `${duration}ms`);
+    const options = {shape: form.shape.value, elevation: Number(form.elevation.value), color: form.color.value, interactive: true, side};
     const wide = {board: 300, sheet: 148}[options.shape] ?? 63;
     preview.style.setProperty('--paper-unit', `${Math.max(.5, Math.min(2.4, (preview.clientWidth - 48) / wide))}px`);
     const front = options.shape.startsWith('card') ? cardFace({rank: 'Q', suit: SUITS[1]}) : label(options.shape);
-    preview.replaceChildren(createPaper({...options, front, back: cardBack(), label: '预览'}));
-    const shown = Object.entries(options).filter(([key, value]) => !(key === 'side' && value === 'front') && !(key === 'interactive' && !value))
-      .map(([key, value]) => `${key}: ${typeof value === 'string' ? `'${value}'` : value}`);
-    snippet.textContent = `createPaper({${shown.join(', ')}, front, back})`;
+    const paper = createPaper({...options, front, back: cardBack(), label: '预览'});
+    paper.addEventListener('click', () => landPaper(paper));
+    preview.replaceChildren(paper);
+    snippet.textContent = `// 弹簧\nconst {easing, duration} = springEasing({stiffness: ${spring.stiffness}, damping: ${spring.damping}});\ntable.style.setProperty('--paper-spring', easing);\ntable.style.setProperty('--paper-spring-time', duration + 'ms');\n\n// 纸张\ncreatePaper({shape: '${options.shape}', elevation: ${options.elevation}, color: '${options.color}', interactive: true, front, back});`;
   };
   const schedule = () => { if (!frame) frame = requestAnimationFrame(render); };
   form.addEventListener('input', schedule);
@@ -162,15 +204,12 @@ const cardBack = () => {
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
   const playToTrick = async (card, who, faceDown) => {
-    const paper = createPaper({shape: 'card', elevation: 2, front: cardFace(card), back: cardBack(), side: faceDown ? 'back' : 'front', label: `${who}：${name(card)}`});
+    const paper = createPaper({shape: 'card', elevation: 1, front: cardFace(card), back: cardBack(), side: faceDown ? 'back' : 'front', label: `${who}：${name(card)}`});
     paper.setAttribute('role', 'img');
-    const slot = figure(paper, who);
-    trick.append(slot);
-    if (typeof slot.animate === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      await slot.animate([{opacity: 0, transform: 'translateY(16px)'}, {opacity: 1, transform: 'none'}], {duration: 240, easing: 'cubic-bezier(0, 0, .2, 1)'}).finished;
-    }
+    trick.append(figure(paper, who));
+    await landPaper(paper);
     if (faceDown) {
-      await wait(200);
+      await wait(120);
       await flipPaper(paper, 'front');
     }
   };
