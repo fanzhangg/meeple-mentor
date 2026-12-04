@@ -125,14 +125,21 @@ const art = className => el('span', className);
     form.thickness.value = defaults[form.material.value];
     form.color.value = colors[form.material.value];
   });
-  form.addEventListener('input', render);
-  form.addEventListener('change', render);
+  // Coalesce input/change/resize into one rebuild per frame.
+  let queued = 0;
+  const schedule = () => { queued ||= requestAnimationFrame(() => { queued = 0; render(); }); };
+  form.addEventListener('input', schedule);
+  form.addEventListener('change', schedule);
   $('#flip-button').addEventListener('click', async () => {
     side = side === 'front' ? 'back' : 'front';
     await flipPiece(preview.firstElementChild, side);
     render();
   });
-  new ResizeObserver(render).observe(preview);
+  let lastWidth = -1;
+  new ResizeObserver(([entry]) => {
+    const width = Math.round(entry.contentRect.width);
+    if (width !== lastWidth) { lastWidth = width; schedule(); }
+  }).observe(preview);
   render();
 }
 

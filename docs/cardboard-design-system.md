@@ -43,7 +43,7 @@
 
 ### 纹理 `data-texture`
 
-`smooth` 覆膜光面、`linen` 亚麻压纹、`matte` 哑光颗粒、`kraft` 牛皮纸纤维。纹理以 multiply 叠加在印刷图案之上，与真实纸板一致。`--piece-texture-strength`（0–1）控制强度。
+`smooth` 覆膜光面、`linen` 亚麻压纹、`matte` 哑光颗粒、`kraft` 牛皮纸纤维。纹理是半透明的深色纹路，直接叠加在印刷图案之上，效果接近 multiply，但不使用混合模式（混合模式会让每张牌面单独占一个离屏图层）。`--piece-texture-strength`（0–1）控制强度。
 
 版图可加 `data-fold="half"` 或 `"quarter"` 显示折痕。
 
