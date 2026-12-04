@@ -40,11 +40,10 @@ let generation = 0;          // bumps on restart so a running bot loop stops
 
 /* ---------------- Papers ---------------- */
 
-/** A plain card face: suit colour, cream side panels, two corner numbers, point dots. */
+/** A plain card face: suit colour in a cream border, two corner numbers, point dots. */
 function cardFace(card) {
   const face = el('span', 'mu-card');
-  face.style.setProperty('--suit-deep', SUITS[card.color].deep);
-  face.append(el('span', 'panel l'), el('span', 'panel r'), el('span', 'n tl', numeral(card.n)), el('span', 'n br', numeral(card.n)));
+  face.append(el('span', 'n tl', numeral(card.n)), el('span', 'n br', numeral(card.n)));
   if (card.points) {
     const dots = el('span', 'pts');
     for (let i = 0; i < card.points; i += 1) dots.append(el('i'));

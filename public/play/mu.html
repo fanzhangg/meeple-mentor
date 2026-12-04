@@ -70,15 +70,18 @@ body{background:var(--paper-table);line-height:1.4;overflow-x:hidden}
 /* ---------- Mü skin, simplified from the real cards ---------- */
 .mu-icon{display:block;width:100%;height:100%}
 .mu-card,.mu-back,.mu-ind,.mu-ttoken{container-type:size}
-.mu-card{position:absolute;inset:0}
-.mu-card .panel{position:absolute;top:25cqh;bottom:25cqh;width:27cqw;border-radius:2.5cqw;background:#f7f3ea}
-.mu-card .panel.l{left:3.5cqw}.mu-card .panel.r{right:3.5cqw}
-.mu-card .n{position:absolute;font:700 19cqh/1 var(--paper-font-numeral);color:#fff;-webkit-text-stroke:1.3cqw rgb(0 0 0 / .55);paint-order:stroke fill;white-space:nowrap}
-.mu-card .tl{top:2.5cqh;left:6cqw}.mu-card .br{bottom:2.5cqh;right:6cqw;transform:rotate(180deg)}
-.mu-card .pts{position:absolute;top:29cqh;left:3.5cqw;width:27cqw;display:grid;justify-items:center;gap:2cqh}
-.mu-card .pts i{width:9cqw;height:9cqw;border-radius:50%;background:var(--suit-deep)}
-.mu-card .tier.paper__badge{position:absolute;left:17cqw;bottom:29cqh;transform:translateX(-50%);min-width:17cqw;height:17cqw;padding:0;font-size:10cqw;background:#20374b;color:#fff}
-.mu-back{position:absolute;inset:0;display:grid;place-items:center}
+/*
+ * A card is its suit colour inside a narrow cream border, like printed card
+ * stock: the border and a hairline keep every edge visible where cards
+ * overlap in a fan and against the table.
+ */
+.mu-card{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgb(16 32 46 / .35),inset 0 0 0 calc(2.4 * var(--paper-unit)) #fbf8f1,inset 0 0 0 calc(2.4 * var(--paper-unit) + 1px) rgb(16 32 46 / .18)}
+.mu-card .n{position:absolute;font:700 19cqh/1 var(--paper-font-numeral);color:#fff;-webkit-text-stroke:1.3cqw rgb(0 0 0 / .45);paint-order:stroke fill;white-space:nowrap}
+.mu-card .tl{top:5cqh;left:9cqw}.mu-card .br{bottom:5cqh;right:9cqw;transform:rotate(180deg)}
+.mu-card .pts{position:absolute;top:27cqh;left:9cqw;display:grid;gap:2cqh}
+.mu-card .pts i{width:8cqw;height:8cqw;border-radius:50%;background:#fff;box-shadow:0 0 0 .8cqw rgb(0 0 0 / .25)}
+.mu-card .tier.paper__badge{position:absolute;left:9cqw;bottom:27cqh;min-width:17cqw;height:17cqw;padding:0;font-size:10cqw;background:#fff;color:#20374b}
+.mu-back{position:absolute;inset:0;display:grid;place-items:center;border-radius:inherit;box-shadow:inset 0 0 0 1px rgb(0 0 0 / .4),inset 0 0 0 calc(2.4 * var(--paper-unit)) #fbf8f1}
 .mu-back .mark{font:700 22cqh/1 var(--paper-font-numeral);color:#f2c230}
 .mu-back .paper__label{color:#fff}
 .mu-token{position:absolute;inset:0;display:grid;place-items:center}
