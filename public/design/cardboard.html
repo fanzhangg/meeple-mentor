@@ -88,7 +88,7 @@ pre.snippet{margin:0;padding:16px 24px;background:#f5f9fd;border-top:1px solid v
 <h1>纸板：所有配件的底材</h1>
 <p class="intro">卡牌、板块、六角格、指示物和版图，本质上都是一块印刷过的纸板。组件只描述三件事：<strong>形状</strong>（轮廓与真实毫米尺寸）、<strong>材质</strong>（厚度与切边颜色）和<strong>表面纹理</strong>。图案由各游戏提供。</p>
 <nav class="sheet-nav"><a class="ui-button ui-button--secondary" href="./buttons.html">按钮规范</a><a class="ui-button ui-button--secondary" href="./typography.html">文字排版</a></nav>
-<div class="tokens"><span>单位：毫米 × <code>--piece-mm</code></span><span>默认 1mm = 2px</span><span>厚度：8 层叠加切边</span><span>光源：左上</span><span>翻面：横向压缩 280ms</span></div>
+<div class="tokens"><span>单位：毫米 × <code>--piece-mm</code></span><span>默认 1mm = 2px</span><span>厚度：切边层，不用 filter</span><span>光源：左上</span><span>翻面：横向压缩 280ms</span></div>
 
 <section class="panel" aria-labelledby="shapes-title">
   <div class="panel-head"><h2 id="shapes-title">01 · 形状</h2><p class="note">按真实尺寸等比显示。六角格用遮罩实现圆角，切边沿轮廓生成；也可以传入任意遮罩图做异形配件。</p></div>
