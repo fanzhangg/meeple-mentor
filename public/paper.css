@@ -1,0 +1,225 @@
+/*
+ * Paper: the basic surface of every board game simulation.
+ * Borrowing the paper metaphor of Material Design 1, a paper is an abstract
+ * sheet with a shape, a surface colour and an elevation. It has no material,
+ * texture or thickness; how a game's cards and tiles look is app logic.
+ * Every interactive paper answers the pointer: it rises on hover, rises
+ * further with an ink ripple on press, and lifts when selected or dragged.
+ *
+ * Performance rule: state changes only animate transform and opacity.
+ * Shadows are pre-drawn on two pseudo layers and cross-faded; no CSS filter.
+ */
+:root {
+  --paper-unit: 2px;              /* shape presets are sized in units */
+  --paper-shadow-ink: 16 32 46;   /* rgb of shadows, a deep version of the site ink */
+  --paper-surface: #ffffff;
+  --paper-ink: #20374b;
+  --paper-back: #2f6f9f;
+  --paper-back-ink: #e8f2fa;
+  --paper-ripple: #20374b;
+  --paper-focus: #2f6f9f;
+  --paper-table: #e6edf3;
+
+  /* Elevation: M1 z-depth 0-5 as layered key + ambient shadows. */
+  --paper-z0: 0 0 0 0 transparent;
+  --paper-z1: 0 1px 3px rgb(var(--paper-shadow-ink) / .12), 0 1px 2px rgb(var(--paper-shadow-ink) / .24);
+  --paper-z2: 0 3px 6px rgb(var(--paper-shadow-ink) / .16), 0 3px 6px rgb(var(--paper-shadow-ink) / .23);
+  --paper-z3: 0 10px 20px rgb(var(--paper-shadow-ink) / .19), 0 6px 6px rgb(var(--paper-shadow-ink) / .23);
+  --paper-z4: 0 14px 28px rgb(var(--paper-shadow-ink) / .25), 0 10px 10px rgb(var(--paper-shadow-ink) / .22);
+  --paper-z5: 0 19px 38px rgb(var(--paper-shadow-ink) / .30), 0 15px 12px rgb(var(--paper-shadow-ink) / .22);
+
+  /* Motion. */
+  --paper-ease: cubic-bezier(.4, 0, .2, 1);        /* standard */
+  --paper-ease-out: cubic-bezier(0, 0, .2, 1);     /* entering, rising */
+  --paper-ease-in: cubic-bezier(.4, 0, 1, 1);      /* leaving */
+  --paper-fast: 120ms;   /* hover */
+  --paper-base: 200ms;   /* press, select */
+  --paper-slow: 300ms;   /* flip, drag settle */
+  --paper-ripple-time: 450ms;
+  --paper-lift-hover: 1px;
+  --paper-lift-press: 2px;
+  --paper-lift-selected: 12px;
+  --paper-lift-drag: 6px;
+}
+
+.paper-table { background: var(--paper-table); }
+
+.paper {
+  --paper-w: 63;
+  --paper-h: 88;
+  --paper-radius: 3;
+  --paper-mask: none;
+  --paper-rest: var(--paper-z1);
+  --paper-raised: var(--paper-z3);
+  --paper-raise: 0;   /* 0 at rest, .5 hover, 1 pressed/selected */
+  --paper-lift: 0px;
+
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: calc(var(--paper-w) * var(--paper-unit));
+  height: calc(var(--paper-h) * var(--paper-unit));
+  padding: 0;
+  border: 0;
+  border-radius: min(calc(var(--paper-radius) * var(--paper-unit)), 50%);
+  background: none;
+  color: var(--paper-ink);
+  font: inherit;
+  text-align: inherit;
+  vertical-align: top;
+  -webkit-tap-highlight-color: transparent;
+  transform: translateY(calc(var(--paper-lift) * -1));
+  transition: transform var(--paper-base) var(--paper-ease);
+}
+
+/* Two shadow layers: resting and raised. States cross-fade them (opacity only). */
+.paper::before,
+.paper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.paper::before { box-shadow: var(--paper-rest); }
+.paper::after {
+  box-shadow: var(--paper-raised);
+  opacity: var(--paper-raise);
+  transition: opacity var(--paper-base) var(--paper-ease);
+}
+
+/* ---- Elevation (resting level; pressing raises two levels) ---- */
+.paper[data-elevation="0"] { --paper-rest: var(--paper-z0); --paper-raised: var(--paper-z2); }
+.paper[data-elevation="1"] { --paper-rest: var(--paper-z1); --paper-raised: var(--paper-z3); }
+.paper[data-elevation="2"] { --paper-rest: var(--paper-z2); --paper-raised: var(--paper-z4); }
+.paper[data-elevation="3"] { --paper-rest: var(--paper-z3); --paper-raised: var(--paper-z5); }
+.paper[data-elevation="4"] { --paper-rest: var(--paper-z4); --paper-raised: var(--paper-z5); }
+.paper[data-elevation="5"] { --paper-rest: var(--paper-z5); --paper-raised: var(--paper-z5); }
+
+/* ---- Shapes (preset proportions in units) ---- */
+.paper[data-shape="card"]      { --paper-w: 63;  --paper-h: 88;  --paper-radius: 3; }
+.paper[data-shape="card-mini"] { --paper-w: 44;  --paper-h: 63;  --paper-radius: 2.5; }
+.paper[data-shape="tile"]      { --paper-w: 40;  --paper-h: 40;  --paper-radius: 1.5; }
+.paper[data-shape="token"]     { --paper-w: 24;  --paper-h: 24;  --paper-radius: 999; }
+.paper[data-shape="sheet"]     { --paper-w: 148; --paper-h: 210; --paper-radius: 0; }
+.paper[data-shape="board"]     { --paper-w: 300; --paper-h: 200; --paper-radius: 1; }
+/*
+ * Hexes and custom outlines are masked. A mask would also clip box-shadow, so
+ * their shadow layers use a second, pre-blurred mask of the same outline:
+ * rendered once as an image and then only faded and moved.
+ */
+.paper[data-shape="hex"] {
+  --paper-w: 43.3; --paper-h: 50; --paper-radius: 0;
+  --paper-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 86.6 100' preserveAspectRatio='none'%3E%3Cpolygon points='43.3 3.4 83.6 26.7 83.6 73.3 43.3 96.6 3 73.3 3 26.7' stroke='%23000' stroke-width='6' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --paper-shadow-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 110.6 124' preserveAspectRatio='none'%3E%3Cfilter id='b' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeGaussianBlur stdDeviation='4'/%3E%3C/filter%3E%3Cpolygon filter='url(%23b)' points='43.3 3.4 83.6 26.7 83.6 73.3 43.3 96.6 3 73.3 3 26.7' stroke='%23000' stroke-width='6' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --paper-shadow-inset: -12% -13.86%;
+}
+.paper[data-shape="hex-flat"] {
+  --paper-w: 50; --paper-h: 43.3; --paper-radius: 0;
+  --paper-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 86.6' preserveAspectRatio='none'%3E%3Cpolygon points='3.4 43.3 26.7 3 73.3 3 96.6 43.3 73.3 83.6 26.7 83.6' stroke='%23000' stroke-width='6' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --paper-shadow-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 124 110.6' preserveAspectRatio='none'%3E%3Cfilter id='b' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeGaussianBlur stdDeviation='4'/%3E%3C/filter%3E%3Cpolygon filter='url(%23b)' points='3.4 43.3 26.7 3 73.3 3 96.6 43.3 73.3 83.6 26.7 83.6' stroke='%23000' stroke-width='6' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --paper-shadow-inset: -13.86% -12%;
+}
+/* data-shape="custom": set --paper-w, --paper-h, --paper-mask, and optionally a blurred --paper-shadow-mask. */
+.paper[data-shape^="hex"]::before,
+.paper[data-shape^="hex"]::after,
+.paper[data-shape="custom"]::before,
+.paper[data-shape="custom"]::after {
+  inset: var(--paper-shadow-inset, 0);
+  border-radius: 0;
+  box-shadow: none;
+  background: rgb(var(--paper-shadow-ink));
+  -webkit-mask: var(--paper-shadow-mask, var(--paper-mask)) center / 100% 100% no-repeat;
+  mask: var(--paper-shadow-mask, var(--paper-mask)) center / 100% 100% no-repeat;
+}
+.paper[data-shape^="hex"]::before,
+.paper[data-shape="custom"]::before { opacity: var(--paper-mask-alpha, .45); transform: translateY(var(--paper-mask-y, 2px)); }
+.paper[data-shape^="hex"]::after,
+.paper[data-shape="custom"]::after { opacity: calc(var(--paper-raise) * .55); transform: translateY(8px) scale(1.05); }
+.paper[data-elevation="0"]:is([data-shape^="hex"], [data-shape="custom"]) { --paper-mask-alpha: 0; }
+.paper[data-elevation="2"]:is([data-shape^="hex"], [data-shape="custom"]) { --paper-mask-alpha: .55; --paper-mask-y: 3px; }
+.paper[data-elevation="3"]:is([data-shape^="hex"], [data-shape="custom"]),
+.paper[data-elevation="4"]:is([data-shape^="hex"], [data-shape="custom"]),
+.paper[data-elevation="5"]:is([data-shape^="hex"], [data-shape="custom"]) { --paper-mask-alpha: .65; --paper-mask-y: 6px; }
+
+/* ---- Faces ---- */
+.paper__face {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--paper-surface);
+  -webkit-mask: var(--paper-mask) center / 100% 100% no-repeat;
+  mask: var(--paper-mask) center / 100% 100% no-repeat;
+  backface-visibility: hidden;
+}
+.paper__back {
+  background: var(--paper-back);
+  color: var(--paper-back-ink);
+}
+.paper .paper__back { visibility: hidden; }
+.paper[data-side="back"] .paper__back { visibility: visible; }
+.paper[data-side="back"] .paper__front { visibility: hidden; }
+
+/* State overlay: a flat tint, faded in for disabled papers. */
+.paper__face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--paper-surface-tint, rgb(var(--paper-shadow-ink) / .22));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--paper-base) var(--paper-ease);
+}
+
+/* Ink ripple, added by initPaper() at the pointer. Scales and fades only. */
+.paper__ripple {
+  position: absolute;
+  z-index: 1;
+  width: var(--ripple-size);
+  height: var(--ripple-size);
+  left: calc(var(--ripple-x) - var(--ripple-size) / 2);
+  top: calc(var(--ripple-y) - var(--ripple-size) / 2);
+  border-radius: 50%;
+  background: var(--paper-ripple);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- Interaction ---- */
+button.paper { cursor: pointer; touch-action: manipulation; }
+.paper[data-draggable] { cursor: grab; touch-action: none; }
+.paper[data-dragging] { cursor: grabbing; }
+
+@media (hover: hover) {
+  .paper:is(button, [data-interactive]):not(:disabled, [aria-disabled="true"]):hover,
+  .paper[data-state="hover"] { --paper-raise: .5; --paper-lift: var(--paper-lift-hover); transition-duration: var(--paper-fast); }
+}
+.paper[data-state="hover"] { --paper-raise: .5; --paper-lift: var(--paper-lift-hover); }
+.paper:is(button, [data-interactive]):not(:disabled, [aria-disabled="true"]):active,
+.paper[data-pressed],
+.paper[data-state="pressed"] { --paper-raise: 1; --paper-lift: var(--paper-lift-press); }
+.paper[aria-pressed="true"],
+.paper[aria-selected="true"],
+.paper[data-state="selected"] { --paper-raise: 1; --paper-lift: var(--paper-lift-selected); }
+.paper[aria-pressed="true"] .paper__face,
+.paper[aria-selected="true"] .paper__face,
+.paper[data-state="selected"] .paper__face { box-shadow: inset 0 0 0 2px var(--paper-focus); }
+.paper[data-dragging],
+.paper[data-state="dragging"] { --paper-raise: 1; --paper-lift: var(--paper-lift-drag); --paper-raised: var(--paper-z5); z-index: 10; transition: none; }
+.paper:disabled,
+.paper[aria-disabled="true"],
+.paper[data-state="disabled"] { --paper-raise: 0; --paper-lift: 0px; cursor: not-allowed; }
+.paper:disabled .paper__face::after,
+.paper[aria-disabled="true"] .paper__face::after,
+.paper[data-state="disabled"] .paper__face::after { opacity: 1; }
+.paper:focus-visible,
+.paper[data-state="focus"] { outline: 3px solid var(--paper-focus); outline-offset: 3px; }
+.paper[data-flipping] { pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .paper, .paper::after, .paper__face::after { transition: none; }
+  .paper { --paper-lift-hover: 0px; --paper-lift-press: 0px; }
+}
