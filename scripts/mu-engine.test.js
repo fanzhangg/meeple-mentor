@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeDeck, trumpBonus, newHand, reveal, pass, chooseTrump, choosePartner, playCard, legalCards, trickWinner, trumpOptions, scoreHand, teamGoal} from '../public/play/mu-engine.js';
-import {botBid, botTrump, botPartner, botPlay} from '../public/play/mu-bots.js';
+import {makeDeck, trumpBonus, newHand, reveal, pass, chooseTrump, choosePartner, playCard, legalCards, trickWinner, trumpOptions, scoreHand, teamGoal} from '../public/play/mu/engine.js';
+import {botBid, botTrump, botPartner, botPlay} from '../public/play/mu/bots.js';
 
 const card = (color, n, k = 0) => ({id: `${color}-${n}-${k}`, color, n, points: 0});
 

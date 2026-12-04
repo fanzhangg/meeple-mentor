@@ -1,6 +1,6 @@
 // Simple, rule-legal opponents for Mü. They play sensibly, not well:
 // enough for a learner to see every rule come up in a few hands.
-import {COLORS, bid, holding, legalCards, partnerOptions, sameTrump, suitOf, teamOf, trickWinner, trumpOptions, trumpTier} from './mu-engine.js';
+import {COLORS, bid, holding, legalCards, partnerOptions, sameTrump, suitOf, teamOf, trickWinner, trumpOptions, trumpTier} from './engine.js';
 
 const fits = (trump, card) => (trump.type === 'color' ? card.color === trump.value : card.n === trump.value);
 const ALL_TRUMPS = [...COLORS.map((_, value) => ({type: 'color', value})), ...Array.from({length: 10}, (_, value) => ({type: 'number', value}))];
@@ -9,15 +9,17 @@ const ALL_TRUMPS = [...COLORS.map((_, value) => ({type: 'color', value})), ...Ar
 const trumpStrength = (trump, cards) => cards.filter(card => fits(trump, card)).reduce((sum, card) => sum + 1 + card.n / 12, 0);
 const bestTrump = cards => ALL_TRUMPS.map(trump => ({trump, strength: trumpStrength(trump, cards)})).sort((a, b) => b.strength - a.strength)[0];
 
-/** Auction: reveal enough to take the Crown or Shield while the hand supports it. Returns card ids, or [] to pass. */
-export function botBid(state, seat, random = Math.random) {
+/**
+ * Auction: reveal enough to take the Crown or Shield while the hand supports it. Returns card ids, or [] to pass.
+ * memory keeps the bot's resolve for the rest of the auction (memory.want); pass the same object for one hand.
+ */
+export function botBid(state, seat, random = Math.random, memory = {}) {
   const cards = holding(state, seat);
   const {trump, strength} = bestTrump(cards);
   const nines = cards.filter(card => card.n >= 8).length;
   // How many cards this hand is willing to show in total.
-  state.botWant ??= {};
-  state.botWant[seat] ??= Math.max(1, Math.min(9, Math.round(strength * .8 + nines * .3 - 2 + (random() - .5) * 2)));
-  const want = state.botWant[seat];
+  memory.want ??= Math.max(1, Math.min(9, Math.round(strength * .8 + nines * .3 - 2 + (random() - .5) * 2)));
+  const want = memory.want;
   const own = bid(state, seat);
   let target = 0;
   if (seat !== state.crown && bid(state, state.crown) + 1 <= want) target = bid(state, state.crown) + 1;
