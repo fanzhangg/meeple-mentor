@@ -1,5 +1,71 @@
 [
   {
+    "slug": "mu",
+    "title": "Mü",
+    "subtitle": "A trick-taking game with an open auction, two trumps and a partner you choose.",
+    "href": "/play/mu.html",
+    "players": "3-6",
+    "playTime": "20-60 min",
+    "complexity": "Medium",
+    "yearPublished": 2024,
+    "thumbnail": "/game-assets/mu/cover.webp",
+    "bgg": {
+      "id": 429608,
+      "url": "https://boardgamegeek.com/boardgame/429608",
+      "name": "Mü & more: Revised Edition",
+      "snapshotNote": "Entered by hand; BGG id taken from mirrors of the BGG listing (Dice Tower, Board Game Directory) and not checked on BGG itself."
+    },
+    "minPlayers": 3,
+    "maxPlayers": 6,
+    "minPlayTime": 20,
+    "maxPlayTime": 60,
+    "age": "10+",
+    "minAge": 10,
+    "designers": [
+      "Frank Nestel"
+    ],
+    "artists": [
+      "Doris Matthäus"
+    ],
+    "publishers": [
+      "HeidelBÄR Games"
+    ],
+    "categories": [
+      "Card Game"
+    ],
+    "mechanisms": [
+      "Trick-taking",
+      "Auction/Bidding",
+      "Partnerships"
+    ],
+    "families": [],
+    "metadataSources": [
+      {
+        "provider": "Publisher rulebook",
+        "url": "https://heidelbaer.de/wp-content/uploads/2024/10/MM-Rules_ENG_web.pdf",
+        "method": "manual",
+        "fields": [
+          "designers",
+          "artists",
+          "publishers",
+          "yearPublished",
+          "minPlayers",
+          "maxPlayers",
+          "age"
+        ]
+      },
+      {
+        "provider": "Publisher product page",
+        "url": "https://heidelbaer.de/eu/heidelbaer-games/mue-more",
+        "method": "manual",
+        "fields": [
+          "minPlayTime",
+          "maxPlayTime"
+        ]
+      }
+    ]
+  },
+  {
     "slug": "huang",
     "title": "HUANG",
     "subtitle": "Unite China under your banner, quash your enemies, and claim the Emperor's throne!",
