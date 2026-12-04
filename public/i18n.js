@@ -15,6 +15,7 @@ const dictionaries = {
     home: {
       title: "Game Rule Library",
       openRules: "Open {title} rules",
+      playGame: "Play {title}",
       coverAlt: "{title} cover",
       loadError: "Could not load game library",
     },
@@ -65,6 +66,7 @@ const dictionaries = {
     home: {
       title: "桌游规则库",
       openRules: "打开 {title} 规则",
+      playGame: "试玩 {title}",
       coverAlt: "{title} 封面",
       loadError: "无法加载游戏库",
     },

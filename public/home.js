@@ -34,10 +34,12 @@ function renderPage() {
 
 function renderGameCard(game) {
   const gameTitle = game.titles?.[getLanguage()] || game.title;
-  const href = new URL(`games/${game.slug}/`, appRoot).href;
+  // A game with its own page (such as a playable table) links there instead of its rules.
+  const href = game.href ? resolveAsset(game.href) : new URL(`games/${game.slug}/`, appRoot).href;
+  const label = game.href ? t("home.playGame", { title: gameTitle }) : t("home.openRules", { title: gameTitle });
   const thumbnail = resolveAsset(game.thumbnail || `game-assets/${game.slug}/cover-art.png`);
   return `
-    <a class="game-card" href="${href}" aria-label="${escapeHtml(t("home.openRules", { title: gameTitle }))}">
+    <a class="game-card" href="${href}" aria-label="${escapeHtml(label)}">
       <img src="${thumbnail}" alt="${escapeHtml(t("home.coverAlt", { title: gameTitle }))}" loading="lazy" />
       <div class="game-card-body">
         <h3>${escapeHtml(gameTitle)}</h3>
