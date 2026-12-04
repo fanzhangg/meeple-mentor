@@ -6,6 +6,7 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { readSse } from "./public/sse.js";
 import { addSiteMetadata } from "./site-metadata.js";
+import { createMatchService } from "./server/matches.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 loadEnvFile(path.join(__dirname, ".env.local"));
@@ -433,8 +434,12 @@ function localTutorFallback(question, matchedSections, game, language = "en") {
   ].join("\n");
 }
 
-async function handleApi(req, res) {
+async function handleApi(req, res, matches) {
   const url = new URL(req.url, `http://${req.headers.host}`);
+  if (url.pathname.startsWith("/api/matches")) {
+    const handled = await matches.handle(req, res, url, { readBody: () => readRequestBody(req), json });
+    if (handled !== false) return;
+  }
   if (url.pathname === "/api/games" && req.method === "GET") {
     const games = await readJson(path.join(CONTENT_DIR, "index.json"));
     return json(res, 200, games);
@@ -573,16 +578,21 @@ async function handleStatic(req, res) {
   send(res, 200, responseBody, MIME_TYPES[extension] || "application/octet-stream");
 }
 
-export function createAppServer() {
-  return createServer(async (req, res) => {
+/** botDelay: ms an online bot waits before moving (0 in tests). */
+export function createAppServer({ botDelay = 700 } = {}) {
+  const matches = createMatchService({ gamesDir: path.join(PUBLIC_DIR, "play"), botDelay });
+  const server = createServer(async (req, res) => {
   try {
-    if (req.url?.startsWith("/api/")) return await handleApi(req, res);
+    if (req.url?.startsWith("/api/")) return await handleApi(req, res, matches);
     if (req.url?.startsWith("/game-assets/")) return await handleGameAsset(req, res);
     return await handleStatic(req, res);
   } catch (error) {
-    json(res, 500, { error: error.message });
+    if (res.headersSent) res.destroy();
+    else json(res, 500, { error: error.message });
   }
   });
+  server.on("close", () => matches.close());
+  return server;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -1,6 +1,6 @@
 // Mü's look for this page, simplified from the real components: suit
 // coloured cards with cream side panels and outlined numbers, grey Crown,
-// charcoal Shield. Card faces are plain CSS (see mu.html); this file holds
+// charcoal Shield. Card faces are plain CSS (see index.html); this file holds
 // the suit colours and a small SVG sprite for the role marks.
 
 export const SUITS = Object.freeze([
