@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeDeck, newHand, reveal, pass, chooseTrump, choosePartner, playCard, legalCards, trickWinner, trumpOptions, scoreHand, teamGoal} from '../public/play/mu-engine.js';
+import {makeDeck, trumpBonus, newHand, reveal, pass, chooseTrump, choosePartner, playCard, legalCards, trickWinner, trumpOptions, scoreHand, teamGoal} from '../public/play/mu-engine.js';
 import {botBid, botTrump, botPartner, botPlay} from '../public/play/mu-bots.js';
 
 const card = (color, n, k = 0) => ({id: `${color}-${n}-${k}`, color, n, points: 0});
@@ -10,7 +10,8 @@ test('the deck has 60 cards worth 60 points, 12 per color', () => {
   assert.equal(deck.length, 60);
   assert.equal(new Set(deck.map(c => c.id)).size, 60);
   assert.equal(deck.reduce((s, c) => s + c.points, 0), 60);
-  assert.equal(teamGoal(7), 42);
+  assert.deepEqual([1, 5, 7, 9, 15].map(teamGoal), [30, 38, 42, 46, 58]);
+  assert.deepEqual([{type: 'color', value: 2}, {type: 'number', value: 7}, {type: 'number', value: 4}, {type: 'none'}].map(trumpBonus), [10, 20, 30, 40]);
 });
 
 test('Crown and Shield move as in the rulebook example', () => {

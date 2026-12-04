@@ -24,14 +24,14 @@ export function makeDeck() {
   return deck;
 }
 
-/**
- * Crown team goal for 4 players, from the turquoise bid tokens printed in the
- * rulebook (5→38, 6→40, 7→42, 9→46). GUESS: the same step for the counts the
- * book does not show.
- */
+/** Crown team goal for 4 players: 30 for 1 card up to 58 for 15 (classic scoring overview, turquoise tokens). */
 export const teamGoal = displayed => 28 + 2 * displayed;
-/** Trump bonus printed on the trump tokens: color 10, number 20, no-trump 40. */
-export const trumpBonus = trump => (!trump || trump.type === 'none' ? 40 : trump.type === 'number' ? 20 : 10);
+/**
+ * Trump bonus printed on the trump tokens: color 10, the doubled numbers
+ * (1 and 7) 20, every other number 30, no-trump 40 (HeidelBÄR's
+ * classic-vs-new comparison and the classic scoring overview).
+ */
+export const trumpBonus = trump => (!trump || trump.type === 'none' ? 40 : trump.type === 'color' ? 10 : trump.value === 1 || trump.value === 7 ? 20 : 30);
 
 export function shuffle(list, random = Math.random) {
   const out = [...list];
@@ -90,7 +90,7 @@ export function reveal(state, seat, ids) {
   const total = state.display[seat].length;
   const before = {crown: state.crown, shield: state.shield};
   if (state.crown === null) state.crown = seat;
-  else if (seat === state.crown) { /* GUESS: the Crown raising its own bid keeps the Crown */ }
+  else if (seat === state.crown) { /* the Crown raising its own bid keeps the Crown */ }
   else if (total > bid(state, state.crown)) { state.shield = state.crown; state.crown = seat; }
   else if (seat === state.shield) { /* already the Shield */ }
   else if (state.shield === null || total > bid(state, state.shield)) state.shield = seat;
