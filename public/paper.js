@@ -199,23 +199,35 @@ export function makeDraggable(element, {onDrop, bounds} = {}) {
 }
 
 /**
- * Land a paper on the table with a springy bounce. Use it when a card is
- * played or dealt. from: 'drop' (released in place) or 'above' (falls in).
+ * Land a paper on the table with a springy bounce.
+ * from: 'above' falls onto the table; 'drop' settles a paper released in place.
+ * enter: true fades the paper in as it falls (for a paper just added to the
+ * page); otherwise an existing paper hops up first, so it never vanishes.
  */
-export function landPaper(element, {from = 'above'} = {}) {
-  if (reduceMotion() || typeof element.animate !== 'function') return Promise.resolve();
+export async function landPaper(element, {from = 'above', enter = false} = {}) {
+  if (reduceMotion() || typeof element.animate !== 'function') return;
   const {easing, duration} = springOf(element);
-  const keyframes = from === 'above'
-    ? [{opacity: 0, translate: '0 -28px', scale: '1.08'}, {opacity: 1, translate: '0 0', scale: '1', offset: .25}, {opacity: 1, translate: '0 0', scale: '1'}]
-    : [{scale: '1.06'}, {scale: '1'}];
-  const motion = from === 'above'
-    ? element.animate(keyframes, {duration: duration + 120, easing: 'linear'})
-    : element.animate(keyframes, {duration, easing});
-  if (from === 'above') {
-    // The fall is fast; the bounce after contact runs on the spring.
-    element.animate([{scale: '1 1'}, {scale: '1.04 .94'}, {scale: '1 1'}], {duration, delay: duration * .2, easing});
+  const squash = () => element.animate([{scale: '1 1'}, {scale: '1.04 .94'}, {scale: '1 1'}], {duration, easing}).finished.catch(() => {});
+  if (from === 'drop') {
+    await element.animate([{scale: '1.02'}, {scale: '1'}], {duration, easing}).finished.catch(() => {});
+    return;
   }
-  return motion.finished.catch(() => {});
+  const height = '-28px';
+  if (enter) {
+    element.animate([{opacity: 0}, {opacity: 1}], {duration: 120, easing: 'linear'});
+  } else {
+    // Hop up first, holding the top so no frame shows the paper back in place.
+    const hop = element.animate([{translate: '0 0'}, {translate: `0 ${height}`}], {duration: 160, easing: 'cubic-bezier(0, 0, .2, 1)', fill: 'forwards'});
+    await hop.finished.catch(() => {});
+    const drop = element.animate([{translate: `0 ${height}`}, {translate: '0 0'}], {duration: 170, easing: 'cubic-bezier(.4, 0, 1, 1)'});
+    hop.cancel();
+    await drop.finished.catch(() => {});
+    await squash();
+    return;
+  }
+  const fall = element.animate([{translate: `0 ${height}`}, {translate: '0 0'}], {duration: 170, easing: 'cubic-bezier(.4, 0, 1, 1)'});
+  await fall.finished.catch(() => {});
+  await squash();
 }
 
 /**
@@ -233,15 +245,20 @@ export async function flipPaper(element, side) {
   const p = 'perspective(700px)';
   element.dataset.flipping = '';
   try {
-    await element.animate([
+    // Each half holds its end pose (fill: forwards) until the next half has
+    // started, so no frame shows the paper flat between them.
+    const rise = element.animate([
       {transform: `${p} rotateY(0deg)`},
       {transform: `${p} translateY(-8px) rotateY(90deg) scale(1.02, 1.06) skewY(-5deg)`}
-    ], {duration: 150, easing: 'cubic-bezier(.4, 0, 1, 1)'}).finished;
+    ], {duration: 150, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards'});
+    await rise.finished;
     element.dataset.side = next;
-    await element.animate([
+    const settle = element.animate([
       {transform: `${p} translateY(-8px) rotateY(-90deg) scale(1.02, 1.06) skewY(5deg)`},
       {transform: `${p} rotateY(0deg)`}
-    ], {duration, easing}).finished;
+    ], {duration, easing});
+    rise.cancel();
+    await settle.finished;
   } finally {
     delete element.dataset.flipping;
   }

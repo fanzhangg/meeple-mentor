@@ -207,11 +207,10 @@ const curve = (spring, {width = 240, height = 110} = {}) => {
     const paper = createPaper({shape: 'card', elevation: 1, front: cardFace(card), back: cardBack(), side: faceDown ? 'back' : 'front', label: `${who}：${name(card)}`});
     paper.setAttribute('role', 'img');
     trick.append(figure(paper, who));
-    await landPaper(paper);
-    if (faceDown) {
-      await wait(120);
-      await flipPaper(paper, 'front');
-    }
+    // Turn the card over as soon as it touches the table; the bounce and the flip overlap.
+    const landing = landPaper(paper, {enter: true});
+    await wait(280);
+    return faceDown ? flipPaper(paper, 'front') : landing;
   };
 
   const opponentPlays = async seat => {
@@ -219,9 +218,10 @@ const curve = (spring, {width = 240, height = 110} = {}) => {
     const follow = cards.filter(card => card.suit === lead.suit);
     const card = (follow.length ? follow : cards).sort((a, b) => value(b) - value(a))[0];
     cards.splice(cards.indexOf(card), 1);
-    await playToTrick(card, seat.name, true);
+    const shown = playToTrick(card, seat.name, true);
     renderSeats();
-    return {card, who: seat.name};
+    await wait(650);   // the next player starts while this card is still settling
+    return {card, who: seat.name, shown};
   };
 
   const renderSeats = () => {
@@ -251,8 +251,10 @@ const curve = (spring, {width = 240, height = 110} = {}) => {
     renderHand();
     const played = [leadPlay, {card, who: '你'}];
     await playToTrick(card, '你', false);
+    await wait(200);
     played.push(await opponentPlays(seats[1]));
     played.push(await opponentPlays(seats[2]));
+    await Promise.all(played.map(play => play.shown));
     const winner = played.filter(play => play.card.suit === lead.suit).sort((a, b) => value(b.card) - value(a.card))[0];
     status.textContent = `${winner.who}以 ${name(winner.card)} 赢得这一墩。${winner.who === '你' ? '' : '跟同花色、点数最大的牌获胜。'}`;
     busy = false;
