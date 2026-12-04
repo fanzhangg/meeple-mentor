@@ -158,44 +158,71 @@ function trumpToken(trump) {
   return token;
 }
 
-/** Crown and Shield indicators: the role mark, the bid, and what it is worth. */
-function bidIndicator(role, seat) {
-  const count = mu.bid(state, seat);
-  const crown = role === 'crown';
-  const face = el('span', `mu-ind mu-ind--${role}`);
-  const mark = el('span', 'mark');
-  mark.append(roleIcon(role));
-  const bid = el('span', 'bid');
-  bid.append(el('b', '', String(count)));
-  if (crown) bid.append(el('i', 'goal', String(mu.teamGoal(count))));
-  face.append(mark, bid, el('span', 'mult', crown ? '×10' : '×5'));
-  const label = crown ? `皇冠：${SEATS[seat]}，展示 ${count} 张，目标 ${mu.teamGoal(count)} 分` : `盾牌：${SEATS[seat]}，展示 ${count} 张`;
-  return still(createPaper({shape: 'tile', width: 56, height: 56, elevation: 1, back: false, color: crown ? '#e4e4e1' : '#2f3034', ink: crown ? '#2b2b2e' : '#ffffff', front: face}), label);
+/** A small swatch for a trump: a colour square, a numeral, both, or a cross. */
+function trumpSwatch(trump, number) {
+  const swatch = el('span', 'swatch');
+  if (trump === 'super') {
+    swatch.style.background = SUITS[number.color].main;
+    swatch.append(el('b', '', numeral(number.n)));
+    swatch.dataset.kind = 'card';
+  } else if (!trump || trump.type === 'none') {
+    swatch.textContent = '✕';
+    swatch.dataset.kind = 'none';
+  } else if (trump.type === 'number') {
+    swatch.append(el('b', '', numeral(trump.value)));
+    swatch.dataset.kind = 'number';
+  } else {
+    swatch.style.background = SUITS[trump.value].main;
+    swatch.dataset.kind = 'color';
+  }
+  return swatch;
 }
 
-/** The hand's settings, in one quiet row: Crown, Shield, minor, major, super. */
+/**
+ * The hand's settings as two plain lines: who bid what and the goal, then
+ * the trumps from strongest to weakest.
+ */
 function renderSetup() {
-  const items = [];
-  const item = (paper, caption) => {
-    const wrap = el('figure');
-    wrap.append(paper, el('figcaption', '', caption));
-    items.push(wrap);
-  };
-  if (state.crown !== null) item(bidIndicator('crown', state.crown), `皇冠 · ${SEATS[state.crown]}`);
-  if (state.shield !== null) item(bidIndicator('shield', state.shield), `盾牌 · ${SEATS[state.shield]}`);
-  const {major, minor} = state.trumps;
-  const token = (trump, label) => still(createPaper({shape: 'tile', width: 34, height: 52, elevation: 1, back: false, color: '#ffffff', front: trumpToken(trump)}), label);
-  if (minor && state.shield !== null) item(token(minor, `副将：${trumpName(minor)}`), `副将 · ${trumpName(minor)}`);
-  if (major) item(token(major, `主将：${trumpName(major)}`), `主将 · ${trumpName(major)}`);
-  if (major && minor && major.type !== 'none' && minor.type !== 'none' && major.type !== minor.type) {
-    const color = major.type === 'color' ? major.value : minor.value;
-    const n = major.type === 'number' ? major.value : minor.value;
-    const card = {id: 'super', color, n, points: 0};
-    const paper = cardPaper(card, {shape: 'card-mini', owner: -1, label: `超级将牌：${cardName(card)}`});
-    delete paper.dataset.card;
-    item(paper, `超级 · ${cardName(card)}`);
+  const box = $('#setup');
+  const rows = [];
+  const roles = el('div', 'setup-row');
+  for (const role of ['crown', 'shield']) {
+    const seat = state[role];
+    if (seat === null) continue;
+    const count = mu.bid(state, seat);
+    const item = el('span', `role role--${role}`);
+    const icon = el('span', 'role-icon');
+    icon.append(roleIcon(role));
+    item.append(icon, el('b', '', `${ROLE_LOOK[role].name} ${SEATS[seat]}`), el('span', '', `亮 ${count} 张`));
+    if (role === 'crown') item.append(el('span', 'goal', `目标 ${mu.teamGoal(count)} 分`));
+    roles.append(item);
   }
-  $('#setup').replaceChildren(...items);
+  if (roles.childElementCount) rows.push(roles);
+
+  const {major, minor} = state.trumps;
+  if (major || (minor && state.shield !== null)) {
+    const order = el('div', 'setup-row trumps');
+    order.append(el('span', 'label', '将牌 大→小'));
+    const steps = [];
+    if (major && minor && major.type !== 'none' && minor.type !== 'none' && major.type !== minor.type) {
+      const color = major.type === 'color' ? major.value : minor.value;
+      const n = major.type === 'number' ? major.value : minor.value;
+      steps.push(['超级', trumpSwatch('super', {color, n}), cardName({color, n})]);
+    }
+    if (major) steps.push(['主将', trumpSwatch(major), trumpName(major)]);
+    if (minor && state.shield !== null) steps.push(['副将', trumpSwatch(minor), trumpName(minor)]);
+    steps.forEach(([name, swatch, text], i) => {
+      if (i) order.append(el('span', 'gt', '›'));
+      const step = el('span', 'step');
+      step.append(swatch, el('span', 'step-text', `${name} ${text}`));
+      order.append(step);
+    });
+    rows.push(order);
+  } else if (['trump-shield', 'trump-crown'].includes(state.phase)) {
+    rows.push(el('div', 'setup-row trumps', '将牌待定'));
+  }
+  box.replaceChildren(...rows);
+  box.hidden = !rows.length;
 }
 
 function renderTrick() {
