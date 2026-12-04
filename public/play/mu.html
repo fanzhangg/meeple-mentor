@@ -43,7 +43,7 @@ body{background:#f6f9fc;line-height:1.5}
 .mini{--paper-unit:.95px}
 
 .center{grid-area:center;display:grid;gap:10px;justify-items:center;align-content:start;min-width:0}
-.setup{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 14px;align-items:flex-start;min-height:calc(40 * var(--paper-unit) + 24px)}
+.setup{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 14px;align-items:flex-start;min-height:calc(62 * var(--paper-unit) + 24px)}
 .setup figure{margin:0;display:grid;justify-items:center;gap:5px}
 .setup figcaption{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--seat-label);white-space:nowrap}
 .trick{position:relative;width:calc(63 * 3.6 * var(--paper-unit));height:calc(88 * 2 * var(--paper-unit));display:grid;place-items:center}
@@ -56,18 +56,59 @@ body{background:#f6f9fc;line-height:1.5}
 .south .fan.display:empty{display:none}
 .south .fan.hand{--overlap:-24;padding-top:14px}
 
-/* ---------------- Card faces (app logic printed on paper) ---------------- */
-.mu-card{position:absolute;inset:0;color:var(--card-ink,#fff)}
-.mu-card .side{position:absolute;top:calc(4 * var(--paper-unit));left:calc(4 * var(--paper-unit));width:calc(15 * var(--paper-unit));display:grid;justify-items:center;gap:calc(3 * var(--paper-unit))}
-.mu-card .n{font:700 calc(17 * var(--paper-unit))/1 var(--paper-font-numeral);white-space:nowrap}
-.mu-card .g{font-size:calc(9 * var(--paper-unit));line-height:1}
-.mu-card .dots{display:grid;gap:calc(2 * var(--paper-unit))}
-.mu-card .dots i{width:calc(6 * var(--paper-unit));height:calc(6 * var(--paper-unit));border-radius:50%;background:currentColor}
-.mu-card .n.br{position:absolute;bottom:calc(4 * var(--paper-unit));right:calc(5 * var(--paper-unit));transform:rotate(180deg)}
-.mu-card .glyph{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(30 * var(--paper-unit));opacity:.28}
-.paper[data-shape="card-mini"] .mu-card .n{font-size:calc(15 * var(--paper-unit))}
-.paper[data-shape="card-mini"] .mu-card .n.br,.paper[data-shape="card-mini"] .mu-card .glyph{display:none}
-.back-mark{position:absolute;inset:0;display:grid;place-items:center;font:700 calc(18 * var(--paper-unit))/1 var(--paper-font-numeral);opacity:.85}
+/*
+ * ---------------- Mü's look (app skin printed on paper) ----------------
+ * Modelled on the real components: suit-coloured cards with an illustrated
+ * band and cream side panels, outlined corner numbers, point icons; grey
+ * Crown, charcoal Shield and a three-slot trump indicator. Art is original
+ * (mu-art.js). Sizes use container units so the same face fits any shape.
+ */
+.mu-icon{display:block;width:100%;height:100%}
+.mu-card,.mu-back,.mu-ind,.mu-trumps,.mu-ttoken{container-type:size}
+.mu-card{position:absolute;inset:0;color:#fff}
+.mu-card__art{position:absolute;inset:0;width:100%;height:100%}
+.mu-card .n{position:absolute;font:700 17cqh/1 var(--paper-font-numeral);color:#fff;-webkit-text-stroke:1.5cqw #2b2b2e;paint-order:stroke fill;text-shadow:.9cqw 1cqw 0 #8b8b8b;white-space:nowrap}
+.mu-card .tl{top:2cqh;left:5cqw}.mu-card .tr{top:2cqh;right:5cqw}
+.mu-card .bl{bottom:2cqh;left:5cqw;transform:rotate(180deg)}.mu-card .br{bottom:2cqh;right:5cqw;transform:rotate(180deg)}
+.mu-card .pts{position:absolute;width:29cqw;display:grid;justify-items:center;gap:1cqh}
+.mu-card .lt{left:1cqw;top:29cqh}.mu-card .lb{left:1cqw;bottom:29cqh;transform:rotate(180deg)}
+.mu-card .rt{right:1cqw;top:29cqh}.mu-card .rb{right:1cqw;bottom:29cqh;transform:rotate(180deg)}
+.mu-card .pt{display:grid;place-items:center;width:11cqw;height:11cqw;border-radius:50%;background:#fff;box-shadow:0 0 0 .5cqw #9b9b9b}
+.mu-card .pt svg{width:78%;height:78%}
+.mu-card__tier.paper__badge{position:absolute;left:15.5cqw;top:50cqh;transform:translate(-50%,-50%);min-width:15cqw;height:15cqw;padding:0;font-size:9cqw;background:#2b2b2e;color:#fff}
+.mu-back{position:absolute;inset:0}
+.mu-back svg{position:absolute;inset:0;width:100%;height:100%}
+.mu-back__mark{position:absolute;inset:0;display:grid;place-items:center;font:700 22cqh/1 var(--paper-font-numeral);color:#f2c230;-webkit-text-stroke:1.2cqw #1b1b1d;paint-order:stroke fill}
+.mu-back:has(.paper__label) .mu-back__mark{display:none}
+.mu-back .paper__label{color:#fff}
+
+.mu-token{position:absolute;inset:0;display:grid;place-items:center}
+.mu-token .mu-icon{width:58%;height:58%}
+
+.mu-ind{position:absolute;inset:0;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;align-items:center;padding:6% 0 7%}
+.mu-ind__mult{font:700 14cqh/1 var(--paper-font-numeral)}
+.mu-ind__window{display:grid;place-items:center;width:84cqw;height:40cqh;border-radius:5cqw;background:rgb(0 0 0 / .22)}
+.mu-bid{display:flex;align-items:center;justify-content:center;gap:4cqw;width:74cqw;height:30cqh;border-radius:3cqw;background:linear-gradient(90deg,#fff 50%,#8fbdb8 50%);color:#2b2b2e;font:700 20cqh/1 var(--paper-font-numeral)}
+.mu-ind--shield .mu-bid{width:48cqw;background:#111;color:#fff}
+.mu-bid__goal{display:grid;place-items:center;width:26cqh;height:26cqh;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #2b2b2e;font:700 13cqh/1 var(--paper-font-numeral);font-style:normal}
+.mu-ind__mark{width:30cqw;height:22cqh}
+
+.mu-trumps{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr .78fr}
+.mu-trumps__col{display:grid;grid-template-rows:1fr auto;justify-items:center;align-items:center;gap:3cqh;padding:7cqh 0 6cqh}
+.mu-trumps__col--minor{background:#2f3034;color:#fff}
+.mu-trumps__col--major{background:#f3f3f0;color:#2b2b2e}
+.mu-trumps__col--super{background:#a9aaad;color:#fff;grid-template-rows:1fr}
+.mu-trumps__slot{display:grid;width:21cqw;height:66cqh;border-radius:1.5cqw;background:rgb(0 0 0 / .22);overflow:hidden}
+.mu-trumps__mark{width:11cqw;height:17cqh}
+.mu-trumps__supermark{display:grid;justify-items:center;gap:4cqh;padding:7cqh 3cqw;border-radius:3cqw;background:#5f6064}
+.mu-trumps__supermark svg{width:10cqw;height:14cqh}
+.mu-ttoken{display:grid;grid-template-rows:28% 1fr;width:100%;height:100%;overflow:hidden;background:#cfd0d2}
+.paper__face > .mu-ttoken{position:absolute;inset:0}
+.mu-ttoken__bonus{display:grid;place-items:center;background:#fff;color:#2b2b2e;font:700 30cqw/1 var(--paper-font-numeral)}
+.mu-ttoken__body{display:grid;place-items:center;overflow:hidden}
+.mu-ttoken__body svg{width:100%;height:100%}
+.mu-ttoken__body .n{font:700 62cqw/1 var(--paper-font-numeral);color:#fff;-webkit-text-stroke:5cqw #2b2b2e;paint-order:stroke fill}
+.mu-ttoken__body[data-kind="none"]{background:#fff;color:#2b2b2e;font:700 60cqw/1 var(--paper-font)}
 
 /* Score sheet printed on a sheet of paper. */
 .trick [data-sheet]{--paper-unit:1.1px}
